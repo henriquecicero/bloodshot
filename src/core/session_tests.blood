@@ -3,45 +3,210 @@
 
 namespace bloodshot
 
+const DISPLAY: Rect = Rect { x: 0.0, y: 0.0, width: 1440.0, height: 900.0 }
+
+/// A system where Standard may run: unlocked, permitted, pointer in the middle of one display.
+fn ready(now_ms: u64, idle_ms: u64) -> Snapshot {
+    Snapshot {
+        now_ms,
+        idle_ms: .Some(idle_ms),
+        screen: .Unlocked,
+        can_move_pointer: true,
+        pointer: .Some(Point { x: 700.0, y: 400.0 }),
+        displays: [DISPLAY],
+        seed: 1,
+    }
+}
+
+fn active(mode: Mode) -> Session { Session { state: .Active { since_ms: 0 }, mode, interval_ms: 10_000 } }
+
+/// Runs a whole burst and returns how many moves were sent.
+fn finish_burst(mut session: Session, now: Snapshot) -> u64 {
+    let moves = 0u64
+    for _ in 0..BURST_MOVES {
+        for effect in step(mut session, .BurstTimerFired, now) { if effect is .MovePointer { .. } { moves = moves + 1 } }
+    }
+    moves
+}
+
 test "starting holds the power request and shows the status" {
     let session = Session {}
-    assert step(mut session, .Started, 1000) == [
+    assert step(mut session, .Started, Snapshot { now_ms: 1000 }) == [
         .AcquirePower,
         .StartTimer,
-        .UpdateTray { enabled: true, status: "Keeping the display on (0:00:00)" },
+        .UpdateTray { enabled: true, mode: .Zen, status: "Keeping the display on (0:00:00)" },
     ]
 }
 
 test "the timer updates the elapsed time" {
-    let session = Session { state: .Active { since_ms: 1000 } }
-    assert step(mut session, .TimerFired, 3_726_000) == [
-        .UpdateTray { enabled: true, status: "Keeping the display on (1:02:05)" },
+    let session = active(.Zen)
+    assert step(mut session, .TimerFired, Snapshot { now_ms: 3_725_000 }) == [
+        .UpdateTray { enabled: true, mode: .Zen, status: "Keeping the display on (1:02:05)" },
     ]
 }
 
 test "switching off releases everything once" {
-    let session = Session { state: .Active { since_ms: 0 } }
-    assert step(mut session, .ToggleSelected, 0)
-        == [.StopTimer, .ReleasePower, .UpdateTray { enabled: false, status: "Off" }]
-    assert step(mut session, .TimerFired, 0) == []
+    let session = active(.Zen)
+    assert step(mut session, .ToggleSelected, Snapshot {})
+        == [.StopTimer, .ReleasePower, .UpdateTray { enabled: false, mode: .Zen, status: "Off" }]
+    assert step(mut session, .TimerFired, Snapshot {}) == []
 }
 
 test "a failed power request is reported and can be retried" {
     let session = Session {}
-    let _ = step(mut session, .Started, 0)
-    assert step(mut session, .PowerFailed, 0)
-        == [.UpdateTray { enabled: true, status: "Could not keep the display on" }]
-    assert step(mut session, .ToggleSelected, 0) == [.UpdateTray { enabled: false, status: "Off" }]
-    let _ = step(mut session, .ToggleSelected, 7)
+    let _ = step(mut session, .Started, Snapshot {})
+    assert step(mut session, .PowerFailed, Snapshot {})
+        == [.UpdateTray { enabled: true, mode: .Zen, status: "Could not keep the display on" }]
+    let _ = step(mut session, .ToggleSelected, Snapshot {})
+    assert session.state == .Disabled
+    let _ = step(mut session, .ToggleSelected, Snapshot { now_ms: 7 })
     assert session.state == .Active { since_ms: 7 }
 }
 
 test "quit releases what is held and stops the app once" {
-    let session = Session { state: .Active { since_ms: 0 } }
-    assert step(mut session, .QuitSelected, 0) == [.StopTimer, .ReleasePower, .StopApp]
-    assert step(mut session, .QuitSelected, 0) == []
-    assert step(mut session, .ToggleSelected, 0) == []
+    let session = active(.Zen)
+    assert step(mut session, .QuitSelected, Snapshot {}) == [.StopTimer, .ReleasePower, .StopApp]
+    assert step(mut session, .QuitSelected, Snapshot {}) == []
+    assert step(mut session, .ToggleSelected, Snapshot {}) == []
 
     let idle = Session {}
-    assert step(mut idle, .QuitSelected, 0) == [.StopApp]
+    assert step(mut idle, .QuitSelected, Snapshot {}) == [.StopApp]
+}
+
+test "zen never sends input" {
+    let session = active(.Zen)
+    let _ = step(mut session, .TimerFired, ready(60_000, 60_000))
+    assert session.burst.len() == 0
+}
+
+test "standard waits for a whole idle interval, then runs one burst" {
+    let session = active(.Standard)
+    let _ = step(mut session, .TimerFired, ready(60_000, 9_999))
+    assert session.burst.len() == 0
+    assert step(mut session, .TimerFired, ready(60_001, 10_000))[0] == .StartBurstTimer
+    assert finish_burst(mut session, ready(60_100, 0)) == BURST_MOVES
+    assert session.burst.len() == 0
+    assert step(mut session, .BurstTimerFired, ready(60_500, 0)) == []
+}
+
+test "the last move of a burst stops its timer" {
+    let session = active(.Standard)
+    session.burst = [.None]
+    assert step(mut session, .BurstTimerFired, ready(0, 0)) == [.StopBurstTimer]
+}
+
+test "its own input doesn't end the cycles" {
+    let session = active(.Standard)
+    let _ = step(mut session, .TimerFired, ready(60_000, 60_000))
+    let _ = finish_burst(mut session, ready(60_100, 0))
+    // The burst reset the idle time 340 ms after it started.
+    let _ = step(mut session, .TimerFired, ready(61_000, 660))
+    assert session.last_cycle_ms == .Some(60_000)
+    let _ = step(mut session, .TimerFired, ready(69_999, 9_659))
+    assert session.burst.len() == 0
+    let _ = step(mut session, .TimerFired, ready(70_000, 9_660))
+    assert session.burst.len() == BURST_MOVES
+}
+
+test "bursts stay around the place where the user left the pointer" {
+    let session = active(.Standard)
+    let left = Point { x: 700.0, y: 400.0 }
+    let _ = step(mut session, .TimerFired, ready(60_000, 60_000))
+    let _ = finish_burst(mut session, ready(60_100, 0))
+    let moved = Snapshot { pointer: .Some(Point { x: 710.0, y: 410.0 }), ..ready(70_000, 9_900) }
+    let _ = step(mut session, .TimerFired, moved)
+    assert session.origin == .Some(left)
+    assert session.burst == plan_burst(left, [DISPLAY], DEFAULT_DISTANCE_SCALE, 1)
+}
+
+test "when the user returns, a whole idle interval is needed again" {
+    let session = active(.Standard)
+    let _ = step(mut session, .TimerFired, ready(60_000, 60_000))
+    let _ = finish_burst(mut session, ready(60_100, 0))
+    let _ = step(mut session, .TimerFired, ready(65_000, 100))
+    assert session.last_cycle_ms == .None
+    let _ = step(mut session, .TimerFired, ready(71_000, 6_100))
+    assert session.burst.len() == 0
+    let _ = step(mut session, .TimerFired, ready(75_000, 10_100))
+    assert session.burst.len() == BURST_MOVES
+}
+
+test "a late timer runs one cycle, and switching off and on runs none early" {
+    let session = active(.Standard)
+    let _ = step(mut session, .TimerFired, ready(500_000, 500_000))
+    let _ = finish_burst(mut session, ready(500_100, 0))
+    assert session.next_cycle_ms == 510_000
+    let _ = step(mut session, .ToggleSelected, ready(501_000, 900))
+    let _ = step(mut session, .ToggleSelected, ready(502_000, 1_900))
+    let _ = step(mut session, .TimerFired, ready(509_000, 10_000))
+    assert session.burst.len() == 0
+}
+
+test "nothing is sent when a requirement is missing or unknown" {
+    let blocked = [
+        Snapshot { screen: .Locked, ..ready(60_000, 60_000) },
+        Snapshot { screen: .Inactive, ..ready(60_000, 60_000) },
+        Snapshot { screen: .Unknown, ..ready(60_000, 60_000) },
+        Snapshot { can_move_pointer: false, ..ready(60_000, 60_000) },
+        Snapshot { button_held: true, ..ready(60_000, 60_000) },
+        Snapshot { idle_ms: .None, ..ready(60_000, 60_000) },
+        Snapshot { pointer: .None, ..ready(60_000, 60_000) },
+    ]
+    for now in blocked {
+        let session = active(.Standard)
+        let _ = step(mut session, .TimerFired, now)
+        assert session.burst.len() == 0
+        assert session.state is .Active { .. }
+    }
+}
+
+test "a burst is cancelled when something changes during it" {
+    let changes = [
+        Snapshot { screen: .Locked, ..ready(60_100, 0) },
+        Snapshot { can_move_pointer: false, ..ready(60_100, 0) },
+        Snapshot { button_held: true, ..ready(60_100, 0) },
+    ]
+    for now in changes {
+        let session = active(.Standard)
+        let _ = step(mut session, .TimerFired, ready(60_000, 60_000))
+        assert step(mut session, .BurstTimerFired, now) == [.StopBurstTimer]
+        assert step(mut session, .BurstTimerFired, ready(60_110, 0)) == []
+    }
+    for event in [Event.ToggleSelected, .QuitSelected, .ModeSelected { mode: .Zen }] {
+        let session = active(.Standard)
+        let _ = step(mut session, .TimerFired, ready(60_000, 60_000))
+        assert step(mut session, event, ready(60_100, 0))[0] == .StopBurstTimer
+        assert step(mut session, .BurstTimerFired, ready(60_110, 0)) == []
+    }
+}
+
+test "a display removed during a burst gets no moves" {
+    let session = active(.Standard)
+    let _ = step(mut session, .TimerFired, ready(60_000, 60_000))
+    assert finish_burst(mut session, Snapshot { displays: [], ..ready(60_100, 0) }) == 0
+    assert session.burst.len() == 0
+}
+
+test "standard explains the permission once and keeps the display on without it" {
+    let session = active(.Zen)
+    let waiting = "Display on. Standard needs permission to move the pointer"
+    assert step(mut session, .ModeSelected { mode: .Standard }, Snapshot {})
+        == [.UpdateTray { enabled: true, mode: .Standard, status: waiting.clone() }, .ExplainPermission]
+    assert step(mut session, .TimerFired, Snapshot {})
+        == [.UpdateTray { enabled: true, mode: .Standard, status: waiting }]
+    let _ = step(mut session, .TimerFired, ready(60_000, 60_000))
+    assert session.burst.len() == BURST_MOVES
+}
+
+test "declining the permission goes back to zen" {
+    let session = active(.Standard)
+    let _ = step(mut session, .PermissionDeclined, Snapshot {})
+    assert session.mode == .Zen
+}
+
+test "standard needs no explanation once permitted" {
+    let session = active(.Zen)
+    let effects = step(mut session, .ModeSelected { mode: .Standard }, ready(1000, 0))
+    assert effects.len() == 1
+    assert session.mode == .Standard
 }

@@ -1,0 +1,19 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace bloodshot
+
+// The fixed interface text on macOS. The status line is in `src/core/text.blood`.
+
+const APP_NAME: std.ffi.CStr = c"Bloodshot"
+const POWER_REASON: std.ffi.CStr = c"Bloodshot is keeping the display on"
+
+const MENU_TOGGLE: std.ffi.CStr = c"Keep Awake"
+const MENU_ZEN: std.ffi.CStr = c"Zen: keep the display on"
+const MENU_STANDARD: std.ffi.CStr = c"Standard: also move the pointer when idle"
+const MENU_QUIT: std.ffi.CStr = c"Quit Bloodshot"
+
+const PERMISSION_TITLE: std.ffi.CStr = c"Let Bloodshot move the pointer?"
+const PERMISSION_MESSAGE: std.ffi.CStr = c"In Standard mode, Bloodshot moves the pointer a little after you have been away for 5 minutes, so other apps see activity. It never reads what you type.\n\nmacOS asks for permission in System Settings > Privacy & Security > Device Control and Data Access, called Accessibility on some versions. Until you allow it, Bloodshot only keeps the display on."
+const PERMISSION_CONTINUE: std.ffi.CStr = c"Continue"
+const PERMISSION_DECLINE: std.ffi.CStr = c"Not Now"

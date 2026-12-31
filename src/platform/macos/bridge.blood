@@ -6,14 +6,30 @@ namespace bloodshot
 /// The native calls implemented in `bridge.m`. All of them run on the main thread.
 extern service Bridge {
     /// Shows the tray icon and blocks until `stop`. Returns 0, or 1 if the icon can't be created.
-    fn run(session: u64, app_name: std.ffi.CStr, toggle_title: std.ffi.CStr, quit_title: std.ffi.CStr) -> i32 = "bloodshot_app_run"
+    fn run(
+        session: u64,
+        app_name: std.ffi.CStr,
+        toggle: std.ffi.CStr,
+        zen: std.ffi.CStr,
+        standard: std.ffi.CStr,
+        quit: std.ffi.CStr,
+    ) -> i32 = "bloodshot_app_run"
     fn stop() = "bloodshot_app_stop"
-    fn update_tray(enabled: bool, status: [u8]) = "bloodshot_tray_update"
+    fn update_tray(enabled: bool, standard: bool, status: [u8]) = "bloodshot_tray_update"
     fn start_timer() = "bloodshot_timer_start"
     fn stop_timer() = "bloodshot_timer_stop"
+    fn start_burst_timer() = "bloodshot_burst_timer_start"
+    fn stop_burst_timer() = "bloodshot_burst_timer_stop"
     /// Keeps the display on until `release_power`. Returns 0 on success.
     fn acquire_power(reason: std.ffi.CStr) -> i32 = "bloodshot_power_acquire"
     fn release_power() = "bloodshot_power_release"
+    /// Shows the explanation without blocking, and asks for the permission if the user continues.
+    fn explain_permission(
+        title: std.ffi.CStr,
+        message: std.ffi.CStr,
+        proceed: std.ffi.CStr,
+        decline: std.ffi.CStr,
+    ) = "bloodshot_permission_explain"
 }
 
 const DELIVERED: i32 = 0
@@ -27,37 +43,60 @@ fn event_from_code(code: i32) -> Option<Event> {
         2 => .Some(.ToggleSelected)
         3 => .Some(.TimerFired)
         4 => .Some(.QuitSelected)
+        5 => .Some(.ModeSelected { mode: .Zen })
+        6 => .Some(.ModeSelected { mode: .Standard })
+        7 => .Some(.PermissionDeclined)
+        8 => .Some(.BurstTimerFired)
         _ => .None
     }
 }
 
 /// Called by the bridge for every native event. `BUSY` asks the bridge to queue the event again.
 @export("bloodshot_on_event")
-pub fn on_event(session: u64, code: i32, now_ms: u64) -> i32 needs { Bridge } {
+pub fn on_event(session: u64, code: i32, now_ms: u64) -> i32 needs { Bridge, Pointer, Sensors } {
     match event_from_code(code) {
-        .Some(event) => deliver(session, event, now_ms)
+        .Some(event) => deliver(session, event, read_snapshot(now_ms))
         .None => REJECTED
     }
 }
 
+fn read_snapshot(now_ms: u64) -> Snapshot needs { Pointer, Sensors } {
+    Snapshot {
+        now_ms,
+        idle_ms: idle_ms(),
+        screen: lock_state(),
+        can_move_pointer: Pointer.can_post(),
+        button_held: Sensors.button_held(),
+        pointer: pointer_position(),
+        displays: displays(),
+        seed: Sensors.random_seed(),
+    }
+}
+
 /// The session is put back before any effect runs, because a native call may deliver another event.
-fn deliver(session: u64, event: Event, now_ms: u64) -> i32 needs { Bridge } {
+fn deliver(session: u64, event: Event, now: Snapshot) -> i32 needs { Bridge, Pointer } {
     match std.hot.try_box_claim<Session>(session) {
         .Claimed { value } => {
             let current = value
-            let effects = step(mut current, event, now_ms)
+            let effects = step(mut current, event, now)
             std.hot.box_put(session, current)
             for effect in effects {
                 match effect {
                     .AcquirePower => {
-                        if Bridge.acquire_power(c"Bloodshot is keeping the display on") != 0 {
-                            return deliver(session, .PowerFailed, now_ms)
+                        if Bridge.acquire_power(POWER_REASON) != 0 {
+                            return deliver(session, .PowerFailed, now)
                         }
                     }
                     .ReleasePower => Bridge.release_power()
                     .StartTimer => Bridge.start_timer()
                     .StopTimer => Bridge.stop_timer()
-                    .UpdateTray { enabled, status } => Bridge.update_tray(enabled, status)
+                    .StartBurstTimer => Bridge.start_burst_timer()
+                    .StopBurstTimer => Bridge.stop_burst_timer()
+                    .MovePointer { to } => { let _ = move_pointer(to) }
+                    .ExplainPermission => {
+                        Bridge.explain_permission(PERMISSION_TITLE, PERMISSION_MESSAGE, PERMISSION_CONTINUE, PERMISSION_DECLINE)
+                    }
+                    .UpdateTray { enabled, mode, status } => Bridge.update_tray(enabled, mode == .Standard, status)
                     .StopApp => Bridge.stop()
                 }
             }

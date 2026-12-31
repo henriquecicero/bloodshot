@@ -10,7 +10,7 @@ const QUIT_SELECTED: i32 = 4
 
 @target(os: "macos")
 test "a refused power request ends in the error state" {
-    provide { Bridge } {
+    provide { Bridge, Pointer, Sensors } {
         let handle = std.hot.box_new(Session {})
         assert on_event(handle, STARTED, 0) == DELIVERED
         assert std.hot.box_into_inner<Session>(handle).state == .Error
@@ -19,7 +19,7 @@ test "a refused power request ends in the error state" {
 
 @target(os: "macos")
 test "an event during another callback is busy, then delivered" {
-    provide { Bridge } {
+    provide { Bridge, Pointer, Sensors } {
         let handle = std.hot.box_new(Session {})
         let held = std.hot.box_take<Session>(handle)
         assert on_event(handle, QUIT_SELECTED, 0) == BUSY
@@ -31,7 +31,7 @@ test "an event during another callback is busy, then delivered" {
 
 @target(os: "macos")
 test "unknown codes and freed sessions are rejected" {
-    provide { Bridge } {
+    provide { Bridge, Pointer, Sensors } {
         let handle = std.hot.box_new(Session {})
         assert on_event(handle, 99, 0) == REJECTED
         assert std.hot.try_box_drop<Session>(handle)

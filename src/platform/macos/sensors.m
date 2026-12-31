@@ -4,7 +4,9 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
 #import <IOKit/IOKitLib.h>
+#include <stdbool.h>
 #include <stdint.h>
+#include <stdlib.h>
 
 #if !__has_feature(objc_arc)
 #error "sensors.m requires -fobjc-arc"
@@ -41,4 +43,32 @@ int32_t bloodshot_session_read(int32_t *on_console, int32_t *locked) {
         *locked = read_key(session, @"CGSSessionScreenIsLocked");
         return 0;
     }
+}
+
+uint64_t bloodshot_displays_read(double *bounds, size_t bounds_len) {
+    CGDirectDisplayID displays[16];
+    uint32_t count = 0;
+    if (CGGetActiveDisplayList(16, displays, &count) != kCGErrorSuccess) return 0;
+    uint64_t written = 0;
+    for (uint32_t i = 0; i < count && (written + 1) * 4 <= bounds_len; i++) {
+        CGRect rect = CGDisplayBounds(displays[i]);
+        bounds[written * 4] = rect.origin.x;
+        bounds[written * 4 + 1] = rect.origin.y;
+        bounds[written * 4 + 2] = rect.size.width;
+        bounds[written * 4 + 3] = rect.size.height;
+        written++;
+    }
+    return written;
+}
+
+bool bloodshot_button_held(void) {
+    return CGEventSourceButtonState(kCGEventSourceStateCombinedSessionState, kCGMouseButtonLeft)
+        || CGEventSourceButtonState(kCGEventSourceStateCombinedSessionState, kCGMouseButtonRight)
+        || CGEventSourceButtonState(kCGEventSourceStateCombinedSessionState, kCGMouseButtonCenter);
+}
+
+uint64_t bloodshot_random_seed(void) {
+    uint64_t seed;
+    arc4random_buf(&seed, sizeof seed);
+    return seed;
 }

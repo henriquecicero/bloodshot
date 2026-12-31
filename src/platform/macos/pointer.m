@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Henrique Cícero
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#import <CoreGraphics/CoreGraphics.h>
+#import <ApplicationServices/ApplicationServices.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -9,7 +9,9 @@
 static const int64_t EVENT_MARK = 0x424C4453484F54;
 
 bool bloodshot_pointer_can_post(void) {
-    return CGPreflightPostEventAccess();
+    // CGPreflightPostEventAccess keeps its first answer until the app restarts, so it misses a
+    // permission granted while the app is running.
+    return AXIsProcessTrusted();
 }
 
 bool bloodshot_pointer_request_access(void) {

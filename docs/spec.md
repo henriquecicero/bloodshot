@@ -1,7 +1,7 @@
 # Bloodshot specification
 
 Version 2.0, 31 December 2026\
-Status: stage G0 in progress on macOS. Most of what is described here has not been implemented yet.
+Status: G0 checked on macOS; G1 and G2 in progress there. Most of what is described here has not been implemented yet.
 
 ## 1. Purpose and scope
 
@@ -140,7 +140,7 @@ Stage G0 must prove this design, including whether the session type meets the re
 | `schema_version` | Integer, with explicit migrations | 1 |
 | `enabled` | Main switch | true |
 | `interval_seconds` | 5 to 86,400 | 300 |
-| `mode` | `Standard`, `Zen` or `Click` | `Standard`; `Zen` where the pointer cannot be moved |
+| `mode` | `Standard`, `Zen` or `Click` | `Zen`; to be reviewed once settings are saved between runs |
 | `only_when_idle` | Boolean | true |
 | `distance_scale` | Finite number, 0 to 20 | 2 |
 | `show_overlay` | Boolean | true, once available |
@@ -180,7 +180,7 @@ Timed quit is a separate field, not a state.
 These must always hold:
 
 - At most one input sequence and one power request exist at a time.
-- The power request is held only in `Active`.
+- The power request is held whenever the main switch is on and nothing pauses the app. `only_when_idle` delays only the input: otherwise the display could turn off before the interval ends.
 - No input is sent by a cancelled sequence.
 - Every button down gets an attempted button up.
 
@@ -298,7 +298,11 @@ Native API choices are proposals to validate in the stages of section 12.
 
 ### 8.2 macOS
 
-- **Permissions:** Standard and Click need permission to post events. Explain why before asking, and check again when the user returns from System Settings. Menu and settings stay usable without it. Media detection may need Automation permission; ask only when that condition is turned on.
+- **Permissions:** Standard and Click need permission to post events. Explain why before asking, and check again when the user returns from System Settings. Menu and settings stay usable without it, and Standard keeps the display on while it waits for the permission. Media detection may need Automation permission; ask only when that condition is turned on.
+- **Checking the permission:** use `AXIsProcessTrusted`. On macOS 27.2.1, after the user granted access to the running app, `CGPreflightPostEventAccess` still answered no while `AXIsProcessTrusted` answered yes, and pointer moves worked without a restart. Granting and revoking it while the app runs both show in the menu without a restart.
+- **Where the permission is:** System Settings > Privacy & Security > Device Control and Data Access on macOS 27.2.1. Other versions call it Accessibility.
+- **Standard on a real system:** on macOS 27.2.1 with the packaged app and the 5-minute interval, the pointer moved after 300 s without input, at most 14 units, and stayed still while the user was active.
+- **Permission and builds:** an ad-hoc signature changes with every build, so macOS may ask again after each one.
 - **Lock state:** the key that reports a locked screen, `CGSSessionScreenIsLocked`, is not a guaranteed public contract. Isolate it in the adapter:
 
 | Reading | State |
@@ -486,6 +490,7 @@ These are goals, not measurements.
 3. Settings window: Blood's `ui` package or native controls.
 4. Whether to pay for macOS notarization and Windows code signing.
 5. Linux distributions and desktop versions to test.
+6. Differences from sections 5 and 6 to settle in G2: a failed power request stops Standard too, instead of continuing with partial protection; the state is checked every second, not every 250 ms; and every source is read in every mode.
 
 ## 16. References
 

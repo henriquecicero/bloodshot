@@ -1,0 +1,30 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace bloodshot
+
+@derive(Copy, Eq, Show)
+pub enum LockState { Unlocked, Locked, Inactive, Unknown }
+
+/// Global display coordinates. Displays left of or above the main one have negative coordinates.
+@derive(Copy, Eq, Show)
+pub struct Point { pub x: f64, pub y: f64 }
+
+@derive(Copy, Eq, Show)
+pub struct Rect { pub x: f64, pub y: f64, pub width: f64, pub height: f64 }
+
+/// What an adapter read from the system for one event. A failed reading is `.None` or `.Unknown`,
+/// and the defaults are all unknown.
+@derive(Eq, Show)
+pub struct Snapshot {
+    /// From a monotonic clock.
+    pub now_ms: u64 = 0
+    pub idle_ms: Option<u64> = .None
+    pub screen: LockState = .Unknown
+    pub can_move_pointer: bool = false
+    pub button_held: bool = false
+    pub pointer: Option<Point> = .None
+    pub displays: Vec<Rect> = []
+    /// Fresh randomness for one burst.
+    pub seed: u64 = 0
+}

@@ -8,14 +8,20 @@ Package {
         symbols: [
             "bloodshot_app_run"
             "bloodshot_app_stop"
+            "bloodshot_burst_timer_start"
+            "bloodshot_burst_timer_stop"
+            "bloodshot_button_held"
+            "bloodshot_displays_read"
             "bloodshot_idle_seconds"
             "bloodshot_on_event"
+            "bloodshot_permission_explain"
             "bloodshot_pointer_can_post"
             "bloodshot_pointer_move"
             "bloodshot_pointer_read"
             "bloodshot_pointer_request_access"
             "bloodshot_power_acquire"
             "bloodshot_power_release"
+            "bloodshot_random_seed"
             "bloodshot_session_read"
             "bloodshot_timer_start"
             "bloodshot_timer_stop"
@@ -28,7 +34,7 @@ Package {
                 "src/platform/macos/sensors.m"
             ]
             c_flags: ["-std=c17", "-fobjc-arc", "-Wall", "-Wextra"]
-            frameworks: ["AppKit", "CoreGraphics", "IOKit"]
+            frameworks: ["AppKit", "ApplicationServices", "IOKit"]
         }
     }
 }

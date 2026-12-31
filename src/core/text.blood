@@ -4,11 +4,14 @@
 namespace bloodshot
 
 /// The status line in the menu.
-pub fn status_text(state: State, now_ms: u64) -> str {
-    match state {
+pub fn status_text(session: Session, now: Snapshot) -> str {
+    match session.state {
         .Disabled => "Off"
         .Active { since_ms } => {
-            let elapsed_ms = if now_ms > since_ms { now_ms - since_ms } else { 0 }
+            if session.mode == .Standard && !now.can_move_pointer {
+                return "Display on. Standard needs permission to move the pointer"
+            }
+            let elapsed_ms = if now.now_ms > since_ms { now.now_ms - since_ms } else { 0 }
             "Keeping the display on (${duration_text(elapsed_ms / 1000)})"
         }
         .Error => "Could not keep the display on"

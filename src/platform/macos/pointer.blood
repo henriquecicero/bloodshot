@@ -15,11 +15,6 @@ extern service Pointer {
     fn move_to(x: f64, y: f64) -> i32 = "bloodshot_pointer_move"
 }
 
-/// Global display coordinates, as CoreGraphics uses them: the origin is at the top left of the main
-/// display, and other displays may have negative coordinates.
-@derive(Copy, Eq, Show)
-pub struct Point { pub x: f64, pub y: f64 }
-
 pub fn pointer_position() -> Option<Point> needs { Pointer } {
     let x = 0.0
     let y = 0.0

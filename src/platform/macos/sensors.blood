@@ -10,6 +10,10 @@ extern service Sensors {
     fn idle_seconds() -> f64 = "bloodshot_idle_seconds"
     /// Reads two keys of the login session. Returns 0, or 1 if the session can't be read.
     fn read_session(mut on_console: i32, mut locked: i32) -> i32 = "bloodshot_session_read"
+    /// Writes x, y, width and height for each active display, and returns how many displays fit.
+    fn read_displays(mut bounds: [f64]) -> u64 = "bloodshot_displays_read"
+    fn button_held() -> bool = "bloodshot_button_held"
+    fn random_seed() -> u64 = "bloodshot_random_seed"
 }
 
 // How `sensors.m` reports a key of the session dictionary.
@@ -17,9 +21,6 @@ const KEY_FALSE: i32 = 0
 const KEY_TRUE: i32 = 1
 const KEY_MISSING: i32 = 2
 const KEY_UNREADABLE: i32 = 3
-
-@derive(Copy, Eq, Show)
-pub enum LockState { Unlocked, Locked, Inactive, Unknown }
 
 /// `.None` means the reading failed, never that the user is active.
 pub fn idle_ms() -> Option<u64> needs { Sensors } { idle_ms_from(Sensors.idle_seconds()) }
@@ -29,6 +30,12 @@ pub fn lock_state() -> LockState needs { Sensors } {
     let locked = KEY_MISSING
     if Sensors.read_session(mut on_console, mut locked) != 0 { return .Unknown }
     lock_state_from(on_console, locked)
+}
+
+pub fn displays() -> Vec<Rect> needs { Sensors } {
+    let bounds: [f64; 64] = [0.0; 64]
+    let count = Sensors.read_displays(mut bounds)
+    [Rect { x: bounds[i * 4], y: bounds[i * 4 + 1], width: bounds[i * 4 + 2], height: bounds[i * 4 + 3] } for i in 0..count]
 }
 
 fn idle_ms_from(seconds: f64) -> Option<u64> {

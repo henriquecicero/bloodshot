@@ -1,0 +1,43 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace bloodshot
+
+pub const BURST_MOVES: u64 = 35
+const EDGE_MARGIN: f64 = 3.0
+const MAX_ATTEMPTS: u64 = 100
+
+/// Plans one burst around `start`, the user's last position. A move without a valid point is `.None`.
+pub fn plan_burst(start: Point, displays: [Rect], distance_scale: f64, seed: u64) -> Vec<Option<Point>> {
+    let random = std.rand.seeded(seed)
+    let drift = max_drift(distance_scale)
+    let moves: Vec<Option<Point>> = []
+    for _ in 0..BURST_MOVES { moves.push(pick_point(start, displays, drift, mut random)) }
+    moves
+}
+
+/// The farthest a burst goes from its start on each axis.
+fn max_drift(distance_scale: f64) -> i64 {
+    std.num.clamp((distance_scale * distance_scale + 10.0).to_i64(), 10, 410)
+}
+
+fn pick_point(start: Point, displays: [Rect], drift: i64, mut random: std.rand.Rng) -> Option<Point> {
+    for _ in 0..MAX_ATTEMPTS {
+        let dx = random.below((drift * 2 + 1).to_u64()).to_i64() - drift
+        let dy = random.below((drift * 2 + 1).to_u64()).to_i64() - drift
+        let point = Point { x: start.x + dx.to_f64(), y: start.y + dy.to_f64() }
+        if point != start && is_on_display(point, displays) { return .Some(point) }
+    }
+    .None
+}
+
+/// Whether the point is inside a display, away from its edges.
+pub fn is_on_display(point: Point, displays: [Rect]) -> bool {
+    for display in displays {
+        if point.x >= display.x + EDGE_MARGIN && point.x <= display.x + display.width - EDGE_MARGIN
+            && point.y >= display.y + EDGE_MARGIN && point.y <= display.y + display.height - EDGE_MARGIN {
+            return true
+        }
+    }
+    false
+}

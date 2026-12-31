@@ -3,8 +3,26 @@
 
 namespace bloodshot
 
+pub const DEFAULT_INTERVAL_MS: u64 = 300_000
+pub const DEFAULT_DISTANCE_SCALE: f64 = 2.0
+
+/// Input this soon after a cycle starts is taken for the cycle's own moves.
+const OWN_INPUT_MS: u64 = 400
+
 @derive(Copy, Eq, Show)
-pub enum Event { Started, ToggleSelected, TimerFired, PowerFailed, QuitSelected }
+pub enum Mode { Zen, Standard }
+
+@derive(Copy, Eq, Show)
+pub enum Event {
+    Started
+    ToggleSelected
+    ModeSelected { mode: Mode }
+    PermissionDeclined
+    TimerFired
+    BurstTimerFired
+    PowerFailed
+    QuitSelected
+}
 
 @derive(Eq, Show)
 pub enum Effect {
@@ -12,62 +30,143 @@ pub enum Effect {
     ReleasePower
     StartTimer
     StopTimer
-    UpdateTray { enabled: bool, status: str }
+    StartBurstTimer
+    StopBurstTimer
+    MovePointer { to: Point }
+    /// Explain why the permission is needed, then ask the system for it.
+    ExplainPermission
+    UpdateTray { enabled: bool, mode: Mode, status: str }
     StopApp
 }
 
 @derive(Copy, Eq, Show)
 pub enum State { Disabled, Active { since_ms: u64 }, Error, Quitting }
 
-/// The power request and the timer are held only in `Active`.
-@derive(Copy, Eq, Show)
-pub struct Session { pub state: State = .Disabled }
+/// The power request and the timer are held only in `Active`, in every mode.
+@derive(Eq, Show)
+pub struct Session {
+    pub state: State = .Disabled
+    pub mode: Mode = .Zen
+    pub interval_ms: u64 = DEFAULT_INTERVAL_MS
+    /// When the last cycle started. `.None` until the user has been idle for a whole interval.
+    pub last_cycle_ms: Option<u64> = .None
+    /// Where the user left the pointer. Bursts stay around it, so they never drift away.
+    pub origin: Option<Point> = .None
+    /// Survives everything else, so that switching off and on can't cause early cycles.
+    pub next_cycle_ms: u64 = 0
+    /// The moves left in the current burst, last one first. Empty when no burst is running.
+    pub burst: Vec<Option<Point>> = []
+}
 
 /// Applies one event and returns the effects to run once the session has been put back.
-/// `now_ms` comes from a monotonic clock.
-pub fn step(mut session: Session, event: Event, now_ms: u64) -> Vec<Effect> {
+pub fn step(mut session: Session, event: Event, now: Snapshot) -> Vec<Effect> {
+    if session.state == .Quitting { return [] }
     match event {
-        .Started => if session.state == .Disabled { activate(mut session, now_ms) } else { [] }
-        .ToggleSelected => match session.state {
-            .Disabled => activate(mut session, now_ms)
-            .Active { .. } => {
-                session.state = .Disabled
-                [.StopTimer, .ReleasePower, update_tray(session, now_ms)]
-            }
-            .Error => {
-                session.state = .Disabled
-                [update_tray(session, now_ms)]
-            }
-            .Quitting => []
+        .Started => if session.state == .Disabled { activate(mut session, now) } else { [] }
+        .ToggleSelected => {
+            if session.state == .Disabled { return activate(mut session, now) }
+            let effects = release(mut session)
+            session.state = .Disabled
+            effects.push(update_tray(session, now))
+            effects
         }
-        .TimerFired => if session.state is .Active { .. } { [update_tray(session, now_ms)] } else { [] }
-        .PowerFailed => {
+        .ModeSelected { mode } => {
+            let effects = cancel_burst(mut session)
+            session.mode = mode
+            session.last_cycle_ms = .None
+            effects.push(update_tray(session, now))
+            if mode == .Standard && !now.can_move_pointer { effects.push(.ExplainPermission) }
+            effects
+        }
+        .PermissionDeclined => {
+            if now.can_move_pointer { return [] }
+            session.mode = .Zen
+            [update_tray(session, now)]
+        }
+        .TimerFired => {
             if session.state is .Active { .. } {
-                session.state = .Error
-                [update_tray(session, now_ms)]
+                let effects = run_cycle(mut session, now)
+                effects.push(update_tray(session, now))
+                effects
             } else { [] }
         }
+        .BurstTimerFired => next_move(mut session, now)
+        .PowerFailed => {
+            let effects = cancel_burst(mut session)
+            session.state = .Error
+            effects.push(update_tray(session, now))
+            effects
+        }
         .QuitSelected => {
-            let before = session.state
+            let effects = release(mut session)
             session.state = .Quitting
-            match before {
-                .Active { .. } => [.StopTimer, .ReleasePower, .StopApp]
-                .Disabled | .Error => [.StopApp]
-                .Quitting => []
-            }
+            effects.push(.StopApp)
+            effects
         }
     }
 }
 
 /// `AcquirePower` comes first: if it fails, the effects after it are dropped.
-fn activate(mut session: Session, now_ms: u64) -> Vec<Effect> {
-    session.state = .Active { since_ms: now_ms }
-    [.AcquirePower, .StartTimer, update_tray(session, now_ms)]
+fn activate(mut session: Session, now: Snapshot) -> Vec<Effect> {
+    session.state = .Active { since_ms: now.now_ms }
+    session.last_cycle_ms = .None
+    [.AcquirePower, .StartTimer, update_tray(session, now)]
 }
 
-fn update_tray(session: Session, now_ms: u64) -> Effect {
+fn release(mut session: Session) -> Vec<Effect> {
+    let effects = cancel_burst(mut session)
+    if session.state is .Active { .. } {
+        effects.push(.StopTimer)
+        effects.push(.ReleasePower)
+    }
+    effects
+}
+
+fn cancel_burst(mut session: Session) -> Vec<Effect> {
+    if session.burst.len() == 0 { return [] }
+    session.burst = []
+    [.StopBurstTimer]
+}
+
+/// Starts a burst when one is due and the user has been away long enough.
+fn run_cycle(mut session: Session, now: Snapshot) -> Vec<Effect> {
+    if session.burst.len() > 0 || !can_send_input(session, now) { return [] }
+    let .Some(idle_ms) = now.idle_ms else { return [] }
+    if session.last_cycle_ms is .Some(started_ms) {
+        if idle_ms + OWN_INPUT_MS < now.now_ms - started_ms { session.last_cycle_ms = .None }
+    }
+    if session.last_cycle_ms == .None && idle_ms < session.interval_ms { return [] }
+    if now.now_ms < session.next_cycle_ms { return [] }
+    if session.last_cycle_ms == .None { session.origin = now.pointer }
+    let .Some(start) = session.origin else { return [] }
+
+    session.burst = plan_burst(start, now.displays, DEFAULT_DISTANCE_SCALE, now.seed)
+    session.last_cycle_ms = .Some(now.now_ms)
+    session.next_cycle_ms = now.now_ms + session.interval_ms
+    [.StartBurstTimer]
+}
+
+/// Everything is checked again before each move, because it may have changed since the last one.
+fn next_move(mut session: Session, now: Snapshot) -> Vec<Effect> {
+    if session.burst.len() == 0 { return [] }
+    if !can_send_input(session, now) { return cancel_burst(mut session) }
+    let effects: Vec<Effect> = []
+    if (session.burst.pop() ?? .None) is .Some(point) {
+        if is_on_display(point, now.displays) { effects.push(.MovePointer { to: point }) }
+    }
+    if session.burst.len() == 0 { effects.push(.StopBurstTimer) }
+    effects
+}
+
+fn can_send_input(session: Session, now: Snapshot) -> bool {
+    session.state is .Active { .. } && session.mode == .Standard && now.can_move_pointer
+        && now.screen == .Unlocked && !now.button_held
+}
+
+fn update_tray(session: Session, now: Snapshot) -> Effect {
     .UpdateTray {
         enabled: session.state is .Active { .. } | .Error,
-        status: status_text(session.state, now_ms),
+        mode: session.mode,
+        status: status_text(session, now),
     }
 }

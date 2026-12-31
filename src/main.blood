@@ -4,9 +4,9 @@
 namespace bloodshot
 
 pub fn main() -> u8 needs { std.sys.Stdio } {
-    provide { std.Unsafe, Bridge } {
+    provide { std.Unsafe, Bridge, Pointer, Sensors } {
         let session = std.hot.box_new(Session {})
-        let status = Bridge.run(session, c"Bloodshot", c"Keep Awake", c"Quit Bloodshot")
+        let status = Bridge.run(session, APP_NAME, MENU_TOGGLE, MENU_ZEN, MENU_STANDARD, MENU_QUIT)
         let _ = std.hot.try_box_drop<Session>(session)
         if status == 0 { return 0 }
         std.sys.Stdio.eprintln("bloodshot: could not create the menu bar icon")
