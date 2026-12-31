@@ -10,6 +10,8 @@ extern service Sensors {
     fn idle_seconds() -> f64 = "bloodshot_idle_seconds"
     /// Reads two keys of the login session. Returns 0, or 1 if the session can't be read.
     fn read_session(mut on_console: i32, mut locked: i32) -> i32 = "bloodshot_session_read"
+    /// Returns one of the `SOURCE` codes.
+    fn read_power_source() -> i32 = "bloodshot_power_source_read"
     /// Writes x, y, width and height for each active display, and returns how many displays fit.
     fn read_displays(mut bounds: [f64]) -> u64 = "bloodshot_displays_read"
     fn button_held() -> bool = "bloodshot_button_held"
@@ -22,6 +24,10 @@ const KEY_TRUE: i32 = 1
 const KEY_MISSING: i32 = 2
 const KEY_UNREADABLE: i32 = 3
 
+// How `sensors.m` reports the power source.
+const SOURCE_MAINS: i32 = 0
+const SOURCE_BATTERY: i32 = 1
+
 /// `.None` means the reading failed, never that the user is active.
 pub fn idle_ms() -> Option<u64> needs { Sensors } { idle_ms_from(Sensors.idle_seconds()) }
 
@@ -30,6 +36,14 @@ pub fn lock_state() -> LockState needs { Sensors } {
     let locked = KEY_MISSING
     if Sensors.read_session(mut on_console, mut locked) != 0 { return .Unknown }
     lock_state_from(on_console, locked)
+}
+
+pub fn power_source() -> PowerSource needs { Sensors } {
+    match Sensors.read_power_source() {
+        SOURCE_MAINS => .Mains
+        SOURCE_BATTERY => .Battery
+        _ => .Unknown
+    }
 }
 
 pub fn displays() -> Vec<Rect> needs { Sensors } {

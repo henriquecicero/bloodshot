@@ -22,6 +22,7 @@ Package {
             "bloodshot_pointer_request_access"
             "bloodshot_power_acquire"
             "bloodshot_power_release"
+            "bloodshot_power_source_read"
             "bloodshot_preference_read_number"
             "bloodshot_preference_read_text"
             "bloodshot_preference_write_bool"

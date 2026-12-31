@@ -7,7 +7,16 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
     provide { std.Unsafe, Bridge, Pointer, Preferences, Sensors } {
         for seconds in INTERVAL_PRESETS { Bridge.add_interval(seconds, interval_text(seconds)) }
         let session = std.hot.box_new(Session { settings: load_settings() })
-        let status = Bridge.run(session, APP_NAME, MENU_TOGGLE, MENU_ZEN, MENU_STANDARD, MENU_QUIT)
+        let status = Bridge.run(
+            session,
+            APP_NAME,
+            MENU_TOGGLE,
+            MENU_ZEN,
+            MENU_STANDARD,
+            MENU_PAUSE_LOCKED,
+            MENU_PAUSE_BATTERY,
+            MENU_QUIT,
+        )
         let _ = std.hot.try_box_drop<Session>(session)
         if status == 0 { return 0 }
         std.sys.Stdio.eprintln("bloodshot: could not create the menu bar icon")

@@ -4,6 +4,8 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
 #import <IOKit/IOKitLib.h>
+#import <IOKit/ps/IOPSKeys.h>
+#import <IOKit/ps/IOPowerSources.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -14,6 +16,7 @@
 
 // Keep these codes in step with sensors.blood.
 enum { KEY_FALSE = 0, KEY_TRUE = 1, KEY_MISSING = 2, KEY_UNREADABLE = 3 };
+enum { SOURCE_MAINS = 0, SOURCE_BATTERY = 1, SOURCE_UNKNOWN = 2 };
 
 static int32_t read_key(NSDictionary *session, NSString *key) {
     id value = session[key];
@@ -42,6 +45,19 @@ int32_t bloodshot_session_read(int32_t *on_console, int32_t *locked) {
         // Not a public contract: macOS adds this key while the screen is locked.
         *locked = read_key(session, @"CGSSessionScreenIsLocked");
         return 0;
+    }
+}
+
+int32_t bloodshot_power_source_read(void) {
+    @autoreleasepool {
+        id info = CFBridgingRelease(IOPSCopyPowerSourcesInfo());
+        if (info == nil) return SOURCE_UNKNOWN;
+        NSString *source = (__bridge NSString *)IOPSGetProvidingPowerSourceType((__bridge CFTypeRef)info);
+        if ([source isEqualToString:@kIOPMACPowerKey]) return SOURCE_MAINS;
+        if ([source isEqualToString:@kIOPMBatteryPowerKey] || [source isEqualToString:@kIOPMUPSPowerKey]) {
+            return SOURCE_BATTERY;
+        }
+        return SOURCE_UNKNOWN;
     }
 }
 

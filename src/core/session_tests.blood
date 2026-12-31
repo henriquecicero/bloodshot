@@ -5,12 +5,13 @@ namespace bloodshot
 
 const DISPLAY: Rect = Rect { x: 0.0, y: 0.0, width: 1440.0, height: 900.0 }
 
-/// A system where Standard may run: unlocked, permitted, pointer in the middle of one display.
+/// A system where Standard may run: unlocked, plugged in, permitted, pointer in the middle of one display.
 fn ready(now_ms: u64, idle_ms: u64) -> Snapshot {
     Snapshot {
         now_ms,
         idle_ms: .Some(idle_ms),
         screen: .Unlocked,
+        power_source: .Mains,
         can_move_pointer: true,
         pointer: .Some(Point { x: 700.0, y: 400.0 }),
         displays: [DISPLAY],
@@ -18,12 +19,15 @@ fn ready(now_ms: u64, idle_ms: u64) -> Snapshot {
     }
 }
 
+/// Unlocked, with everything else unknown.
+fn unlocked(now_ms: u64) -> Snapshot { Snapshot { now_ms, screen: .Unlocked } }
+
 fn active(mode: Mode) -> Session {
     Session { state: .Active { since_ms: 0 }, settings: Settings { mode, interval_seconds: 10 } }
 }
 
-fn tray(session: Session, status: str) -> Effect {
-    .UpdateTray { settings: session.settings, status: status.clone() }
+fn tray(session: Session, icon: TrayIcon, status: str) -> Effect {
+    .UpdateTray { settings: session.settings, icon, status: status.clone() }
 }
 
 /// Runs a whole burst and returns how many moves were sent.
@@ -37,17 +41,17 @@ fn finish_burst(mut session: Session, now: Snapshot) -> u64 {
 
 test "starting holds the power request and shows the status" {
     let session = Session {}
-    assert step(mut session, .Started, Snapshot { now_ms: 1000 }) == [
+    assert step(mut session, .Started, unlocked(1000)) == [
         .AcquirePower,
         .StartTimer,
-        .UpdateTray { settings: Settings {}, status: "Keeping the display on (0:00:00)" },
+        .UpdateTray { settings: Settings {}, icon: .Awake, status: "Keeping the display on (0:00:00)" },
     ]
 }
 
 test "the timer updates the elapsed time" {
     let session = active(.Zen)
-    assert step(mut session, .TimerFired, Snapshot { now_ms: 3_725_000 }) == [
-        tray(session, "Keeping the display on (1:02:05)"),
+    assert step(mut session, .TimerFired, unlocked(3_725_000)) == [
+        tray(session, .Awake, "Keeping the display on (1:02:05)"),
     ]
 }
 
@@ -56,18 +60,18 @@ test "switching off releases everything once" {
     let effects = step(mut session, .ToggleSelected, Snapshot {})
     assert !session.settings.enabled
     assert effects
-        == [.SaveSettings { settings: session.settings }, .StopTimer, .ReleasePower, tray(session, "Off")]
+        == [.SaveSettings { settings: session.settings }, .StopTimer, .ReleasePower, tray(session, .Off, "Off")]
     assert step(mut session, .TimerFired, Snapshot {}) == []
 }
 
 test "a failed power request is reported and can be retried" {
     let session = Session {}
-    let _ = step(mut session, .Started, Snapshot {})
+    let _ = step(mut session, .Started, unlocked(0))
     assert step(mut session, .PowerFailed, Snapshot {})
-        == [.UpdateTray { settings: Settings {}, status: "Could not keep the display on" }]
+        == [.StopTimer, .UpdateTray { settings: Settings {}, icon: .Off, status: "Could not keep the display on" }]
     let _ = step(mut session, .ToggleSelected, Snapshot {})
     assert session.state == .Disabled
-    let _ = step(mut session, .ToggleSelected, Snapshot { now_ms: 7 })
+    let _ = step(mut session, .ToggleSelected, unlocked(7))
     assert session.state == .Active { since_ms: 7 }
 }
 
@@ -163,7 +167,6 @@ test "nothing is sent when a requirement is missing or unknown" {
         let session = active(.Standard)
         let _ = step(mut session, .TimerFired, now)
         assert session.burst.len() == 0
-        assert session.state is .Active { .. }
     }
 }
 
@@ -199,10 +202,10 @@ test "a display removed during a burst gets no moves" {
 test "standard explains the permission once and keeps the display on without it" {
     let session = active(.Zen)
     let waiting = "Display on. Standard needs permission to move the pointer"
-    let effects = step(mut session, .ModeSelected { mode: .Standard }, Snapshot {})
+    let effects = step(mut session, .ModeSelected { mode: .Standard }, unlocked(0))
     assert effects
-        == [.SaveSettings { settings: session.settings }, tray(session, waiting), .ExplainPermission]
-    assert step(mut session, .TimerFired, Snapshot {}) == [tray(session, waiting)]
+        == [.SaveSettings { settings: session.settings }, tray(session, .Awake, waiting), .ExplainPermission]
+    assert step(mut session, .TimerFired, unlocked(0)) == [tray(session, .Awake, waiting)]
     let _ = step(mut session, .TimerFired, ready(60_000, 60_000))
     assert session.burst.len() == BURST_MOVES
 }
@@ -222,12 +225,12 @@ test "standard needs no explanation once permitted" {
 
 test "starting follows the saved settings" {
     let off = Session { settings: Settings { enabled: false } }
-    assert step(mut off, .Started, Snapshot {}) == [tray(off, "Off")]
+    assert step(mut off, .Started, Snapshot {}) == [tray(off, .Off, "Off")]
     assert off.state == .Disabled
 
     // Without permission it waits quietly: only choosing Standard explains it.
     let standard = Session { settings: Settings { mode: .Standard } }
-    for effect in step(mut standard, .Started, Snapshot {}) { assert effect != .ExplainPermission }
+    for effect in step(mut standard, .Started, unlocked(0)) { assert effect != .ExplainPermission }
     assert standard.state is .Active { .. }
 }
 
@@ -256,4 +259,102 @@ test "intervals are named in their largest exact unit" {
     assert interval_text(300) == "5 minutes"
     assert interval_text(90) == "90 seconds"
     assert interval_text(3600) == "1 hour"
+}
+
+fn locked(now_ms: u64) -> Snapshot { Snapshot { screen: .Locked, ..ready(now_ms, now_ms) } }
+
+test "a locked screen releases the power request until it is unlocked" {
+    let session = active(.Zen)
+    assert step(mut session, .TimerFired, locked(5_000))
+        == [.ReleasePower, tray(session, .Paused, "Paused: the screen is locked")]
+    assert step(mut session, .TimerFired, locked(6_000))
+        == [tray(session, .Paused, "Paused: the screen is locked")]
+    assert step(mut session, .TimerFired, ready(9_000, 0))
+        == [.AcquirePower, tray(session, .Awake, "Keeping the display on (0:00:00)")]
+}
+
+test "a reading pauses only if its setting is on" {
+    let cases = [
+        (Snapshot { screen: .Locked, ..ready(0, 0) }, PauseReason.ScreenLocked),
+        (Snapshot { screen: .Inactive, ..ready(0, 0) }, .SessionInactive),
+        (Snapshot { screen: .Unknown, ..ready(0, 0) }, .LockStateUnknown),
+        (Snapshot { power_source: .Battery, ..ready(0, 0) }, .OnBattery),
+        (Snapshot { power_source: .Unknown, ..ready(0, 0) }, .PowerSourceUnknown),
+    ]
+    for (now, reason) in cases {
+        let on = active(.Zen)
+        on.settings.pause_on_battery = true
+        let _ = step(mut on, .TimerFired, now)
+        assert on.state == .Paused { reason }
+
+        let off = active(.Zen)
+        off.settings.pause_when_locked = false
+        let _ = step(mut off, .TimerFired, now)
+        assert off.state is .Active { .. }
+    }
+}
+
+test "the pause settings apply right away" {
+    let session = active(.Zen)
+    let on_battery = Snapshot { power_source: .Battery, ..ready(1_000, 0) }
+    let effects = step(mut session, .PauseOnBatteryToggled, on_battery)
+    assert session.settings.pause_on_battery
+    assert effects == [
+        .SaveSettings { settings: session.settings },
+        .ReleasePower,
+        tray(session, .Paused, "Paused: on battery power"),
+    ]
+    let resumed = step(mut session, .PauseOnBatteryToggled, on_battery)
+    assert resumed[1] == .AcquirePower
+    assert session.state == .Active { since_ms: 1_000 }
+
+    let _ = step(mut session, .PauseWhenLockedToggled, on_battery)
+    assert !session.settings.pause_when_locked
+}
+
+test "starting paused waits without the power request" {
+    let session = Session {}
+    assert step(mut session, .Started, locked(0))
+        == [.StartTimer, tray(session, .Paused, "Paused: the screen is locked")]
+    assert step(mut session, .TimerFired, ready(1_000, 0))[0] == .AcquirePower
+}
+
+test "switching off or quitting while paused releases only the timer" {
+    let session = active(.Zen)
+    let _ = step(mut session, .TimerFired, locked(0))
+    let effects = step(mut session, .ToggleSelected, locked(0))
+    assert effects == [.SaveSettings { settings: session.settings }, .StopTimer, tray(session, .Off, "Off")]
+
+    let quitting = active(.Zen)
+    let _ = step(mut quitting, .TimerFired, locked(0))
+    assert step(mut quitting, .QuitSelected, locked(0)) == [.StopTimer, .StopApp]
+}
+
+test "a power request that fails on resuming stops the timer" {
+    let session = active(.Zen)
+    let _ = step(mut session, .TimerFired, locked(0))
+    let _ = step(mut session, .TimerFired, ready(1_000, 0))
+    assert step(mut session, .PowerFailed, ready(1_000, 0))[0] == .StopTimer
+    assert step(mut session, .TimerFired, ready(2_000, 0)) == []
+}
+
+test "a pause cancels a burst, and resuming causes no early one" {
+    let session = active(.Standard)
+    session.settings.pause_on_battery = true
+    let _ = step(mut session, .TimerFired, ready(60_000, 60_000))
+    let on_battery = Snapshot { power_source: .Battery, ..ready(60_100, 0) }
+    assert step(mut session, .BurstTimerFired, on_battery) == [.StopBurstTimer]
+    let _ = step(mut session, .TimerFired, on_battery)
+    assert session.state == .Paused { reason: .OnBattery }
+    let _ = step(mut session, .TimerFired, ready(69_000, 20_000))
+    assert session.state is .Active { .. } && session.burst.len() == 0
+    let _ = step(mut session, .TimerFired, ready(70_000, 21_000))
+    assert session.burst.len() == BURST_MOVES
+}
+
+test "without the lock pause, the display stays on but nothing is sent" {
+    let session = active(.Standard)
+    session.settings.pause_when_locked = false
+    let _ = step(mut session, .TimerFired, locked(60_000))
+    assert session.state is .Active { .. } && session.burst.len() == 0
 }

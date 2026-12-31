@@ -195,7 +195,7 @@ Pseudocode, not Blood
 
 conditions_ok = no conditions enabled OR any enabled condition is true
 blocked       = any enabled exclusion is true or unknown
-can_run       = enabled AND session available AND mode supported AND permission granted
+can_run       = enabled AND mode supported AND permission granted
                 AND conditions_ok AND NOT blocked
 user_returned = idle_time < (now - last_cycle_start) - 0.4 s
 
@@ -220,7 +220,8 @@ run a cycle:  hold the power request, send the mode's input, last_cycle_start = 
 - Conditions combine with OR. Exclusions always win over conditions.
 - Only sources used by an enabled rule are queried.
 - An unknown condition does not count as met, but another condition can still be. An unknown exclusion pauses the app and says why.
-- "Unknown" means a failed read. A computer without a battery is on AC power, not unknown.
+- `pause_when_locked` also covers a session that is inactive because another user is in front.
+- "Unknown" means a failed read. A computer without a battery is on AC power, not unknown. A UPS that has taken over counts as a battery.
 - An exclusion the system cannot support is shown as unavailable and counts as off.
 - The idle interval is required to enter `Active`, not to stay in it: synthetic input can reset the system's idle counter.
 - `next_cycle` starts as already due and survives leaving `Active`, so an exclusion that flickers cannot trigger early cycles.
@@ -266,7 +267,7 @@ Zen sends no input and must not ask for input permissions. Some programs watch i
 - The button is released about 10 ms later, using a timer rather than a blocking wait.
 - If the action is cancelled in between, the release is still attempted.
 
-No mode sends input to a session known to be locked or inactive, even when `pause_when_locked` is off. Only Zen may continue in that case.
+No mode sends input to a session known to be locked or inactive, even when `pause_when_locked` is off. In that case the power request stays on in every mode.
 
 ## 7. Conditions, exclusions and timed quit
 
@@ -315,14 +316,15 @@ Native API choices are proposals to validate in the stages of section 12.
 | Locked key is 1 | Locked |
 | Valid dictionary, on console, locked key missing or 0 | Unlocked |
 
-A missing locked key means unlocked. Locking and unlocking the screen was tested on an Apple Silicon Mac running macOS 27.2.1: the reading changed to locked and back. Idle time kept counting while the screen was locked. The inactive state, with another user in front, has not been tested.
+A missing locked key means unlocked. Locking and unlocking the screen was tested on an Apple Silicon Mac running macOS 27.2.1: the reading changed to locked and back. Idle time kept counting while the screen was locked. With the packaged app, locking the screen paused the session, and unlocking it started a new one. The inactive state, with another user in front, has not been tested.
 
 - **Idle time:** read the `HIDIdleTime` value of IOKit, which needs no permission. It is not a guaranteed public contract, so a missing value is reported as unknown. `CGEventSourceSecondsSinceLastEventType` is not used: with the user active on macOS 27.2.1, it reported up to 1.8 s more idle time, sampled over 25 s.
 - **Synthetic input:** on macOS 27.2.1, Bloodshot's own moves reset both `HIDIdleTime` and the CoreGraphics idle times, with every event source and tap tried (private, combined or HID source; HID or session tap; 3 moves each). One process resets `HIDIdleTime` at most once every 5 s, so a move that leaves it alone proves nothing.
 - **The 0.4 s window:** in 8 bursts of 35 moves, `HIDIdleTime` never showed an input later than 0.01 s after the start of the burst, so the window of section 5.1 holds. The CoreGraphics idle time went up to 0.47 s after it, in bursts that took about 0.5 s.
-- **Checking the readings:** `blood run bloodshot.probe.main` prints idle time and lock state once a second for a minute. `blood run bloodshot.pointer_probe.main` moves the pointer 5 units and back; the program that starts it needs the permission.
+- **Checking the readings:** `blood run bloodshot.probe.main` prints idle time, lock state and power source once a second for a minute. `blood run bloodshot.pointer_probe.main` moves the pointer 5 units and back; the program that starts it needs the permission.
 - **Coordinates:** use CoreGraphics coordinates throughout and convert only when calling AppKit.
-- **App Nap:** hold an activity token only during a session.
+- **Power source:** `IOPSGetProvidingPowerSourceType`, which needs no permission. On macOS 27.2.1 with the packaged app, unplugging the Mac paused the session and released the power request, and plugging it back in resumed it.
+- **App Nap:** hold an activity token while the main switch is on, also during a pause, so that the app notices promptly when the pause ends. The token still lets the computer sleep.
 
 ### 8.3 Linux
 
@@ -350,7 +352,8 @@ Two separate questions decide what works: the display server (X11 or Wayland) an
 
 ## 9. Interface
 
-- **Menu:** status with its reason, main switch, mode, interval presets, timed quit, settings, about, help, check for updates, quit.
+- **Menu:** status with its reason, main switch, mode, interval presets, pauses, timed quit, settings, about, help, check for updates, quit.
+- **Icon:** an open eye while keeping the computer awake, a half-closed one while paused, and a crossed-out one when off or failed.
 - **Settings:** the MVP uses the tray menu; other values can be set in the saved settings. A settings window follows in G3. The first option to evaluate is Blood's `ui` package, which covers all three systems; on Linux it needs a Vulkan driver and extra libraries, so it must not become a requirement for the tray app.
 - **Accessibility:** state is never shown by color alone. Everything works from the keyboard. Animations respect the reduced motion setting.
 - **Overlay:** optional and draggable, never takes focus, disappears at once when turned off, and returns to a visible display if its own is removed.

@@ -14,14 +14,19 @@ extern service Bridge {
         toggle: std.ffi.CStr,
         zen: std.ffi.CStr,
         standard: std.ffi.CStr,
+        pause_locked: std.ffi.CStr,
+        pause_battery: std.ffi.CStr,
         quit: std.ffi.CStr,
     ) -> i32 = "bloodshot_app_run"
     fn stop() = "bloodshot_app_stop"
     fn update_tray(
         enabled: bool,
         standard: bool,
+        pause_locked: bool,
+        pause_battery: bool,
         interval_seconds: u64,
         interval: [u8],
+        icon: std.ffi.CStr,
         status: [u8],
     ) = "bloodshot_tray_update"
     fn start_timer() = "bloodshot_timer_start"
@@ -56,6 +61,8 @@ fn event_from_code(code: i32, value: u64) -> Option<Event> {
         7 => .Some(.PermissionDeclined)
         8 => .Some(.BurstTimerFired)
         9 => .Some(.IntervalSelected { seconds: value })
+        10 => .Some(.PauseWhenLockedToggled)
+        11 => .Some(.PauseOnBatteryToggled)
         _ => .None
     }
 }
@@ -75,6 +82,7 @@ fn read_snapshot(now_ms: u64) -> Snapshot needs { Pointer, Sensors } {
         now_ms,
         idle_ms: idle_ms(),
         screen: lock_state(),
+        power_source: power_source(),
         can_move_pointer: Pointer.can_post(),
         button_held: Sensors.button_held(),
         pointer: pointer_position(),
@@ -107,12 +115,15 @@ fn deliver(session: u64, event: Event, now: Snapshot) -> i32 needs { Bridge, Poi
                         Bridge.explain_permission(PERMISSION_TITLE, PERMISSION_MESSAGE, PERMISSION_CONTINUE, PERMISSION_DECLINE)
                     }
                     .SaveSettings { settings } => save_settings(settings)
-                    .UpdateTray { settings, status } => {
+                    .UpdateTray { settings, icon, status } => {
                         Bridge.update_tray(
                             settings.enabled,
                             settings.mode == .Standard,
+                            settings.pause_when_locked,
+                            settings.pause_on_battery,
                             settings.interval_seconds,
                             "Interval: ${interval_text(settings.interval_seconds)}",
+                            icon_symbol(icon),
                             status,
                         )
                     }
@@ -124,4 +135,8 @@ fn deliver(session: u64, event: Event, now: Snapshot) -> i32 needs { Bridge, Poi
         .Busy => BUSY
         .Invalid => REJECTED
     }
+}
+
+fn icon_symbol(icon: TrayIcon) -> std.ffi.CStr {
+    match icon { .Awake => ICON_AWAKE, .Paused => ICON_PAUSED, .Off => ICON_OFF }
 }

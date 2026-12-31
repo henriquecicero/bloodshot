@@ -4,7 +4,13 @@
 namespace bloodshot
 
 test "nothing saved gives the defaults" {
-    assert settings_from_saved(SavedSettings {}) == Settings { enabled: true, mode: .Zen, interval_seconds: 300 }
+    assert settings_from_saved(SavedSettings {}) == Settings {
+        enabled: true,
+        mode: .Zen,
+        interval_seconds: 300,
+        pause_when_locked: true,
+        pause_on_battery: false,
+    }
 }
 
 test "saved values are used" {
@@ -29,4 +35,11 @@ test "every mode survives being saved" {
 
 test "every preset is valid" {
     for seconds in INTERVAL_PRESETS { assert is_valid_interval(seconds) }
+}
+
+test "the pause settings are read on their own" {
+    let settings = settings_from_saved(SavedSettings { pause_when_locked: .Some(0), pause_on_battery: .Some(1) })
+    assert settings == Settings { pause_when_locked: false, pause_on_battery: true }
+    let invalid = settings_from_saved(SavedSettings { pause_when_locked: .Some(2), pause_on_battery: .Some(-1) })
+    assert invalid == Settings {}
 }

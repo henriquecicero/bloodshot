@@ -22,6 +22,8 @@ enum {
     EVENT_PERMISSION_DECLINED = 7,
     EVENT_BURST_TIMER_FIRED = 8,
     EVENT_INTERVAL_SELECTED = 9,
+    EVENT_PAUSE_LOCKED_TOGGLED = 10,
+    EVENT_PAUSE_BATTERY_TOGGLED = 11,
 };
 enum { DELIVERED = 0, BUSY = 1, REJECTED = 2 };
 
@@ -42,6 +44,8 @@ static NSMenuItem *zen_item = nil;
 static NSMenuItem *standard_item = nil;
 static NSMenuItem *interval_item = nil;
 static NSMenu *interval_menu = nil;
+static NSMenuItem *pause_locked_item = nil;
+static NSMenuItem *pause_battery_item = nil;
 static NSTimer *timer = nil;
 static NSTimer *burst_timer = nil;
 static id<NSObject> activity = nil;
@@ -96,6 +100,16 @@ static void deliver_event(int32_t code) {
     deliver(EVENT_INTERVAL_SELECTED, (uint64_t)sender.tag);
 }
 
+- (void)pauseLockedToggled:(id)sender {
+    (void)sender;
+    deliver_event(EVENT_PAUSE_LOCKED_TOGGLED);
+}
+
+- (void)pauseBatteryToggled:(id)sender {
+    (void)sender;
+    deliver_event(EVENT_PAUSE_BATTERY_TOGGLED);
+}
+
 - (void)quitSelected:(id)sender {
     (void)sender;
     deliver_event(EVENT_QUIT_SELECTED);
@@ -125,7 +139,8 @@ void bloodshot_interval_add(uint64_t seconds, const uint8_t *title, size_t title
 }
 
 int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *toggle, const char *zen,
-                          const char *standard, const char *quit) {
+                          const char *standard, const char *pause_locked, const char *pause_battery,
+                          const char *quit) {
     @autoreleasepool {
         NSApplication *app = [NSApplication sharedApplication];
         [app setActivationPolicy:NSApplicationActivationPolicyAccessory];
@@ -154,6 +169,15 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
         interval_item.submenu = interval_menu;
         for (NSMenuItem *choice in interval_menu.itemArray) choice.target = target;
         [menu addItem:[NSMenuItem separatorItem]];
+        pause_locked_item = [menu addItemWithTitle:text(pause_locked)
+                                            action:@selector(pauseLockedToggled:)
+                                     keyEquivalent:@""];
+        pause_locked_item.target = target;
+        pause_battery_item = [menu addItemWithTitle:text(pause_battery)
+                                             action:@selector(pauseBatteryToggled:)
+                                      keyEquivalent:@""];
+        pause_battery_item.target = target;
+        [menu addItem:[NSMenuItem separatorItem]];
         NSMenuItem *quit_item = [menu addItemWithTitle:text(quit)
                                                 action:@selector(quitSelected:)
                                          keyEquivalent:@"q"];
@@ -174,6 +198,8 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
         zen_item.target = nil;
         standard_item.target = nil;
         for (NSMenuItem *choice in interval_menu.itemArray) choice.target = nil;
+        pause_locked_item.target = nil;
+        pause_battery_item.target = nil;
         quit_item.target = nil;
         [bar removeStatusItem:item];
         status_item = nil;
@@ -184,6 +210,8 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
         standard_item = nil;
         interval_item = nil;
         interval_menu = nil;
+        pause_locked_item = nil;
+        pause_battery_item = nil;
         app_title = nil;
         return 0;
     }
@@ -213,8 +241,9 @@ void bloodshot_app_stop(void) {
     [NSApp postEvent:wake atStart:YES];
 }
 
-void bloodshot_tray_update(bool enabled, bool standard, uint64_t interval_seconds, const uint8_t *interval,
-                           size_t interval_len, const uint8_t *status, size_t status_len) {
+void bloodshot_tray_update(bool enabled, bool standard, bool pause_locked, bool pause_battery,
+                           uint64_t interval_seconds, const uint8_t *interval, size_t interval_len,
+                           const char *symbol_name, const uint8_t *status, size_t status_len) {
     if (current_session == 0) return;
     NSString *line = [[NSString alloc] initWithBytes:status length:status_len encoding:NSUTF8StringEncoding];
     NSString *interval_title = [[NSString alloc] initWithBytes:interval
@@ -226,6 +255,8 @@ void bloodshot_tray_update(bool enabled, bool standard, uint64_t interval_second
     toggle_item.state = enabled ? NSControlStateValueOn : NSControlStateValueOff;
     zen_item.state = standard ? NSControlStateValueOff : NSControlStateValueOn;
     standard_item.state = standard ? NSControlStateValueOn : NSControlStateValueOff;
+    pause_locked_item.state = pause_locked ? NSControlStateValueOn : NSControlStateValueOff;
+    pause_battery_item.state = pause_battery ? NSControlStateValueOn : NSControlStateValueOff;
     interval_item.title = interval_title;
     for (NSMenuItem *choice in interval_menu.itemArray) {
         bool chosen = (uint64_t)choice.tag == interval_seconds;
@@ -238,7 +269,7 @@ void bloodshot_tray_update(bool enabled, bool standard, uint64_t interval_second
     button.accessibilityLabel = label;
 
     // macOS redraws the icon every time it is set, so set it only when it changes.
-    NSString *symbol = enabled ? @"eye" : @"eye.slash";
+    NSString *symbol = text(symbol_name);
     if ([symbol isEqualToString:current_symbol]) return;
     current_symbol = symbol;
     NSImage *icon = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil];
@@ -248,6 +279,9 @@ void bloodshot_tray_update(bool enabled, bool standard, uint64_t interval_second
 
 void bloodshot_timer_start(void) {
     if (current_session == 0 || timer != nil) return;
+    // Without this, App Nap may delay the timers. The computer may still sleep.
+    activity = [[NSProcessInfo processInfo] beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep
+                                                              reason:app_title];
     timer = [NSTimer timerWithTimeInterval:1.0
                                    repeats:YES
                                      block:^(NSTimer *fired) {
@@ -261,6 +295,8 @@ void bloodshot_timer_start(void) {
 void bloodshot_timer_stop(void) {
     [timer invalidate];
     timer = nil;
+    if (activity != nil) [[NSProcessInfo processInfo] endActivity:activity];
+    activity = nil;
 }
 
 void bloodshot_burst_timer_start(void) {
@@ -310,21 +346,13 @@ int32_t bloodshot_power_acquire(const char *reason) {
                                                   kIOPMAssertionLevelOn,
                                                   (__bridge CFStringRef)name,
                                                   &power_assertion);
-    if (result == kIOReturnSuccess) {
-        // Without this, App Nap may delay the timers.
-        activity = [[NSProcessInfo processInfo]
-            beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep
-                              reason:name];
-        return 0;
-    }
+    if (result == kIOReturnSuccess) return 0;
     power_assertion = kIOPMNullAssertionID;
     return 1;
 }
 
 void bloodshot_power_release(void) {
     if (power_assertion == kIOPMNullAssertionID) return;
-    if (activity != nil) [[NSProcessInfo processInfo] endActivity:activity];
-    activity = nil;
     IOReturn result = IOPMAssertionRelease(power_assertion);
     if (result != kIOReturnSuccess) NSLog(@"Bloodshot: releasing the power request failed (0x%x)", result);
     power_assertion = kIOPMNullAssertionID;

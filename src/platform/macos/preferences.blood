@@ -18,12 +18,16 @@ const KEY_SCHEMA_VERSION: std.ffi.CStr = c"schema_version"
 const KEY_ENABLED: std.ffi.CStr = c"enabled"
 const KEY_MODE: std.ffi.CStr = c"mode"
 const KEY_INTERVAL: std.ffi.CStr = c"interval_seconds"
+const KEY_PAUSE_LOCKED: std.ffi.CStr = c"pause_when_locked"
+const KEY_PAUSE_BATTERY: std.ffi.CStr = c"pause_on_battery"
 
 pub fn load_settings() -> Settings needs { Preferences } {
     settings_from_saved(SavedSettings {
         enabled: read_number(KEY_ENABLED),
         mode: read_text(KEY_MODE),
         interval_seconds: read_number(KEY_INTERVAL),
+        pause_when_locked: read_number(KEY_PAUSE_LOCKED),
+        pause_on_battery: read_number(KEY_PAUSE_BATTERY),
     })
 }
 
@@ -32,6 +36,8 @@ pub fn save_settings(settings: Settings) needs { Preferences } {
     Preferences.write_bool(KEY_ENABLED, settings.enabled)
     Preferences.write_text(KEY_MODE, mode_name(settings.mode))
     Preferences.write_number(KEY_INTERVAL, settings.interval_seconds.to_i64())
+    Preferences.write_bool(KEY_PAUSE_LOCKED, settings.pause_when_locked)
+    Preferences.write_bool(KEY_PAUSE_BATTERY, settings.pause_on_battery)
 }
 
 fn read_number(key: std.ffi.CStr) -> Option<i64> needs { Preferences } {

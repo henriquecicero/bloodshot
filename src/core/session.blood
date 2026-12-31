@@ -14,6 +14,8 @@ pub enum Event {
     ToggleSelected
     ModeSelected { mode: Mode }
     IntervalSelected { seconds: u64 }
+    PauseWhenLockedToggled
+    PauseOnBatteryToggled
     PermissionDeclined
     TimerFired
     BurstTimerFired
@@ -33,14 +35,21 @@ pub enum Effect {
     /// Explain why the permission is needed, then ask the system for it.
     ExplainPermission
     SaveSettings { settings: Settings }
-    UpdateTray { settings: Settings, status: str }
+    UpdateTray { settings: Settings, icon: TrayIcon, status: str }
     StopApp
 }
 
 @derive(Copy, Eq, Show)
-pub enum State { Disabled, Active { since_ms: u64 }, Error, Quitting }
+pub enum TrayIcon { Awake, Paused, Off }
 
-/// The power request and the timer are held only in `Active`, in every mode.
+@derive(Copy, Eq, Show)
+pub enum PauseReason { ScreenLocked, SessionInactive, LockStateUnknown, OnBattery, PowerSourceUnknown }
+
+@derive(Copy, Eq, Show)
+pub enum State { Disabled, Active { since_ms: u64 }, Paused { reason: PauseReason }, Error, Quitting }
+
+/// The power request is held only in `Active`, in every mode. The timer also runs in `Paused`, to
+/// notice when the reason ends.
 @derive(Eq, Show)
 pub struct Session {
     pub state: State = .Disabled
@@ -88,21 +97,30 @@ pub fn step(mut session: Session, event: Event, now: Snapshot) -> Vec<Effect> {
             session.settings.interval_seconds = seconds
             apply_settings(mut session, now)
         }
+        .PauseWhenLockedToggled => {
+            session.settings.pause_when_locked = !session.settings.pause_when_locked
+            apply_settings(mut session, now)
+        }
+        .PauseOnBatteryToggled => {
+            session.settings.pause_on_battery = !session.settings.pause_on_battery
+            apply_settings(mut session, now)
+        }
         .PermissionDeclined => {
             if now.can_move_pointer { return [] }
             session.settings.mode = .Zen
             apply_settings(mut session, now)
         }
         .TimerFired => {
-            if session.state is .Active { .. } {
-                let effects = run_cycle(mut session, now)
-                effects.push(update_tray(session, now))
-                effects
-            } else { [] }
+            if !is_running(session) { return [] }
+            let effects = pause_or_resume(mut session, now)
+            effects.append_move(run_cycle(mut session, now))
+            effects.push(update_tray(session, now))
+            effects
         }
         .BurstTimerFired => next_move(mut session, now)
         .PowerFailed => {
             let effects = cancel_burst(mut session)
+            effects.push(.StopTimer)
             session.state = .Error
             effects.push(update_tray(session, now))
             effects
@@ -121,23 +139,72 @@ fn apply_settings(mut session: Session, now: Snapshot) -> Vec<Effect> {
     let effects = cancel_burst(mut session)
     session.user_away = false
     effects.push(.SaveSettings { settings: session.settings })
+    effects.append_move(pause_or_resume(mut session, now))
     effects.push(update_tray(session, now))
     effects
 }
 
-/// `AcquirePower` comes first: if it fails, the effects after it are dropped.
+/// If `AcquirePower` fails, the effects after it are dropped, so it comes before the timer.
 fn activate(mut session: Session, now: Snapshot) -> Vec<Effect> {
+    let effects: Vec<Effect> = []
+    if pause_reason(session.settings, now) is .Some(reason) {
+        session.state = .Paused { reason }
+    } else {
+        effects.append_move(hold_power(mut session, now))
+    }
+    effects.push(.StartTimer)
+    effects.push(update_tray(session, now))
+    effects
+}
+
+fn hold_power(mut session: Session, now: Snapshot) -> Vec<Effect> {
     session.state = .Active { since_ms: now.now_ms }
     session.user_away = false
-    [.AcquirePower, .StartTimer, update_tray(session, now)]
+    [.AcquirePower]
+}
+
+/// Moves a running session between `Active` and `Paused`. Other states stay as they are.
+fn pause_or_resume(mut session: Session, now: Snapshot) -> Vec<Effect> {
+    if !is_running(session) { return [] }
+    let was_active = session.state is .Active { .. }
+    if pause_reason(session.settings, now) is .Some(reason) {
+        let effects = cancel_burst(mut session)
+        if was_active { effects.push(.ReleasePower) }
+        session.state = .Paused { reason }
+        return effects
+    }
+    if was_active { [] } else { hold_power(mut session, now) }
+}
+
+fn is_running(session: Session) -> bool {
+    session.state is .Active { .. } || session.state is .Paused { .. }
+}
+
+/// Why the settings pause the app right now. A failed reading pauses it too, but only if the setting
+/// that needs it is on.
+fn pause_reason(settings: Settings, now: Snapshot) -> Option<PauseReason> {
+    if settings.pause_when_locked {
+        match now.screen {
+            .Locked => return .Some(.ScreenLocked)
+            .Inactive => return .Some(.SessionInactive)
+            .Unknown => return .Some(.LockStateUnknown)
+            .Unlocked => {}
+        }
+    }
+    if settings.pause_on_battery {
+        match now.power_source {
+            .Battery => return .Some(.OnBattery)
+            .Unknown => return .Some(.PowerSourceUnknown)
+            .Mains => {}
+        }
+    }
+    .None
 }
 
 fn release(mut session: Session) -> Vec<Effect> {
     let effects = cancel_burst(mut session)
-    if session.state is .Active { .. } {
-        effects.push(.StopTimer)
-        effects.push(.ReleasePower)
-    }
+    if is_running(session) { effects.push(.StopTimer) }
+    if session.state is .Active { .. } { effects.push(.ReleasePower) }
     effects
 }
 
@@ -182,9 +249,14 @@ fn next_move(mut session: Session, now: Snapshot) -> Vec<Effect> {
 
 fn can_send_input(session: Session, now: Snapshot) -> bool {
     session.state is .Active { .. } && session.settings.mode == .Standard && now.can_move_pointer
-        && now.screen == .Unlocked && !now.button_held
+        && now.screen == .Unlocked && !now.button_held && pause_reason(session.settings, now) == .None
 }
 
 fn update_tray(session: Session, now: Snapshot) -> Effect {
-    .UpdateTray { settings: session.settings, status: status_text(session, now) }
+    let icon: TrayIcon = match session.state {
+        .Active { .. } => .Awake
+        .Paused { .. } => .Paused
+        _ => .Off
+    }
+    .UpdateTray { settings: session.settings, icon, status: status_text(session, now) }
 }

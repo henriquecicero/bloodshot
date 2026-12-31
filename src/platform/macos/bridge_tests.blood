@@ -11,7 +11,8 @@ const QUIT_SELECTED: i32 = 4
 @target(os: "macos")
 test "a refused power request ends in the error state" {
     provide { Bridge, Pointer, Preferences, Sensors } {
-        let handle = std.hot.box_new(Session {})
+        // Not paused by the lock state of the computer that runs the tests.
+        let handle = std.hot.box_new(Session { settings: Settings { pause_when_locked: false } })
         assert on_event(handle, STARTED, 0, 0) == DELIVERED
         assert std.hot.box_into_inner<Session>(handle).state == .Error
     }

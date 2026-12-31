@@ -14,8 +14,19 @@ pub fn status_text(session: Session, now: Snapshot) -> str {
             let elapsed_ms = if now.now_ms > since_ms { now.now_ms - since_ms } else { 0 }
             "Keeping the display on (${duration_text(elapsed_ms / 1000)})"
         }
+        .Paused { reason } => "Paused: ${pause_text(reason)}"
         .Error => "Could not keep the display on"
         .Quitting => "Quitting"
+    }
+}
+
+fn pause_text(reason: PauseReason) -> str {
+    match reason {
+        .ScreenLocked => "the screen is locked"
+        .SessionInactive => "another user is in front"
+        .LockStateUnknown => "could not tell if the screen is locked"
+        .OnBattery => "on battery power"
+        .PowerSourceUnknown => "could not read the power source"
     }
 }
 

@@ -17,6 +17,8 @@ pub struct Settings {
     pub enabled: bool = true
     pub mode: Mode = .Zen
     pub interval_seconds: u64 = 300
+    pub pause_when_locked: bool = true
+    pub pause_on_battery: bool = false
 }
 
 /// The saved values as they were found. `.None` means missing or of the wrong type.
@@ -25,17 +27,17 @@ pub struct SavedSettings {
     pub enabled: Option<i64> = .None
     pub mode: Option<str> = .None
     pub interval_seconds: Option<i64> = .None
+    pub pause_when_locked: Option<i64> = .None
+    pub pause_on_battery: Option<i64> = .None
 }
 
 /// Checks each value on its own, so that an invalid one falls back to its default and the others
 /// are kept.
 pub fn settings_from_saved(saved: SavedSettings) -> Settings {
     let settings = Settings {}
-    match saved.enabled {
-        .Some(0) => settings.enabled = false
-        .Some(1) => settings.enabled = true
-        _ => {}
-    }
+    settings.enabled = bool_from_saved(saved.enabled, settings.enabled)
+    settings.pause_when_locked = bool_from_saved(saved.pause_when_locked, settings.pause_when_locked)
+    settings.pause_on_battery = bool_from_saved(saved.pause_on_battery, settings.pause_on_battery)
     if saved.mode is .Some(name) {
         if name == "standard" { settings.mode = .Standard }
         if name == "zen" { settings.mode = .Zen }
@@ -44,6 +46,10 @@ pub fn settings_from_saved(saved: SavedSettings) -> Settings {
         if seconds >= 0 && is_valid_interval(seconds.to_u64()) { settings.interval_seconds = seconds.to_u64() }
     }
     settings
+}
+
+fn bool_from_saved(saved: Option<i64>, default: bool) -> bool {
+    match saved { .Some(0) => false, .Some(1) => true, _ => default }
 }
 
 pub fn mode_name(mode: Mode) -> str {

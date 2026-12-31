@@ -6,6 +6,10 @@ namespace bloodshot
 @derive(Copy, Eq, Show)
 pub enum LockState { Unlocked, Locked, Inactive, Unknown }
 
+/// A computer without a battery is always on `Mains`. A UPS that has taken over counts as `Battery`.
+@derive(Copy, Eq, Show)
+pub enum PowerSource { Mains, Battery, Unknown }
+
 /// Global display coordinates. Displays left of or above the main one have negative coordinates.
 @derive(Copy, Eq, Show)
 pub struct Point { pub x: f64, pub y: f64 }
@@ -21,6 +25,7 @@ pub struct Snapshot {
     pub now_ms: u64 = 0
     pub idle_ms: Option<u64> = .None
     pub screen: LockState = .Unknown
+    pub power_source: PowerSource = .Unknown
     pub can_move_pointer: bool = false
     pub button_held: bool = false
     pub pointer: Option<Point> = .None
