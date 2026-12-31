@@ -1,7 +1,7 @@
 # Bloodshot specification
 
 Version 2.0, 31 December 2026\
-Status: design. Nothing described here has been implemented or compiled yet.
+Status: design. Only the project skeleton exists; no feature has been implemented yet.
 
 ## 1. Purpose and scope
 
@@ -351,7 +351,9 @@ Two separate questions decide what works: the display server (X11 or Wayland) an
 
 ### 10.1 Toolchain
 
-- Pin one Blood version and commit `package.lock`. Blood is an early pre-alpha, so upgrading the compiler is a separate task with its own tests.
+- Blood is pinned to 0.0.28 by the `toolchain` field of `package.blood`. Commit `package.lock` once there are dependencies.
+- Blood is an early pre-alpha, so upgrading the compiler is a separate task with its own tests.
+- On macOS, install the compiler with `brew install anomalyco/tap/blood`. Homebrew may install a newer version; Blood then offers to download the pinned one.
 - Continuous integration builds and tests the core and each adapter on macOS, Linux and Windows machines. A platform without a passing run is not announced as supported.
 
 ### 10.2 Packages
@@ -474,13 +476,12 @@ These are goals, not measurements.
 
 ## 15. Open decisions
 
-1. Blood version to pin.
-2. Default CPU threshold: 20% is provisional.
-3. Settings file format.
-4. Settings window: Blood's `ui` package or native controls.
-5. Bundle identifier.
-6. Whether to pay for macOS notarization and Windows code signing.
-7. Linux distributions and desktop versions to test.
+1. Default CPU threshold: 20% is provisional.
+2. Settings file format.
+3. Settings window: Blood's `ui` package or native controls.
+4. Bundle identifier.
+5. Whether to pay for macOS notarization and Windows code signing.
+6. Linux distributions and desktop versions to test.
 
 ## 16. References
 
