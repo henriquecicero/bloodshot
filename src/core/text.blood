@@ -8,7 +8,7 @@ pub fn status_text(session: Session, now: Snapshot) -> str {
     match session.state {
         .Disabled => "Off"
         .Active { since_ms } => {
-            if session.mode == .Standard && !now.can_move_pointer {
+            if session.settings.mode == .Standard && !now.can_move_pointer {
                 return "Display on. Standard needs permission to move the pointer"
             }
             let elapsed_ms = if now.now_ms > since_ms { now.now_ms - since_ms } else { 0 }
@@ -18,6 +18,15 @@ pub fn status_text(session: Session, now: Snapshot) -> str {
         .Quitting => "Quitting"
     }
 }
+
+/// Names an interval in its largest exact unit, such as `5 minutes` or `90 seconds`.
+pub fn interval_text(seconds: u64) -> str {
+    if seconds % 3600 == 0 { return count_text(seconds / 3600, "hour") }
+    if seconds % 60 == 0 { return count_text(seconds / 60, "minute") }
+    count_text(seconds, "second")
+}
+
+fn count_text(n: u64, unit: str) -> str { if n == 1 { "1 $unit" } else { "$n ${unit}s" } }
 
 /// Formats seconds as `h:mm:ss`.
 fn duration_text(seconds: u64) -> str {

@@ -140,7 +140,7 @@ Stage G0 must prove this design, including whether the session type meets the re
 | `schema_version` | Integer, with explicit migrations | 1 |
 | `enabled` | Main switch | true |
 | `interval_seconds` | 5 to 86,400 | 300 |
-| `mode` | `Standard`, `Zen` or `Click` | `Zen`; to be reviewed once settings are saved between runs |
+| `mode` | `Standard`, `Zen` or `Click` | `Zen` on the first run, then the last one chosen |
 | `only_when_idle` | Boolean | true |
 | `distance_scale` | Finite number, 0 to 20 | 2 |
 | `show_overlay` | Boolean | true, once available |
@@ -152,8 +152,10 @@ Stage G0 must prove this design, including whether the session type meets the re
 | `overlay_position` | Optional position and display | None |
 | `check_updates` | Boolean | false |
 
-- Settings are stored in one format on every platform, in the standard per-user location: `~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` on Linux and `%APPDATA%` on Windows.
-- Files are written to a temporary file and then renamed, so a crash cannot leave half a file.
+- The fields, defaults and validation are shared; each platform stores them its own way. macOS uses the user defaults of `com.puzzlezle.bloodshot`. Linux uses a file in `$XDG_CONFIG_HOME` and Windows one in `%APPDATA%`, in a format to be decided.
+- Where Bloodshot writes the file itself, it writes a temporary file and then renames it, so a crash cannot leave half a file.
+- Each saved value is checked on its own: a missing or invalid one falls back to its default and the others are kept.
+- On macOS, change a value by hand with the app closed and with its type, such as `defaults write com.puzzlezle.bloodshot interval_seconds -int 90`. Editing the file directly is not reliable, because macOS caches it.
 - A valid change applies and is saved immediately. An invalid change shows an error and leaves the last valid value in force.
 - An enabled filter with an empty list is invalid. It must not silently mean "always".
 - Start at login is read from the system, not stored here.
@@ -349,7 +351,7 @@ Two separate questions decide what works: the display server (X11 or Wayland) an
 ## 9. Interface
 
 - **Menu:** status with its reason, main switch, mode, interval presets, timed quit, settings, about, help, check for updates, quit.
-- **Settings:** the MVP uses the tray menu plus the settings file. A settings window follows in G3. The first option to evaluate is Blood's `ui` package, which covers all three systems; on Linux it needs a Vulkan driver and extra libraries, so it must not become a requirement for the tray app.
+- **Settings:** the MVP uses the tray menu; other values can be set in the saved settings. A settings window follows in G3. The first option to evaluate is Blood's `ui` package, which covers all three systems; on Linux it needs a Vulkan driver and extra libraries, so it must not become a requirement for the tray app.
 - **Accessibility:** state is never shown by color alone. Everything works from the keyboard. Animations respect the reduced motion setting.
 - **Overlay:** optional and draggable, never takes focus, disappears at once when turned off, and returns to a visible display if its own is removed.
 - **Language:** the first releases are in English. Keep interface text in one place so it can be translated.
@@ -486,7 +488,7 @@ These are goals, not measurements.
 ## 15. Open decisions
 
 1. Default CPU threshold: 20% is provisional.
-2. Settings file format.
+2. Settings file format on Linux and Windows.
 3. Settings window: Blood's `ui` package or native controls.
 4. Whether to pay for macOS notarization and Windows code signing.
 5. Linux distributions and desktop versions to test.

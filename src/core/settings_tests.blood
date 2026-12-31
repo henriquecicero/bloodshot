@@ -1,0 +1,32 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace bloodshot
+
+test "nothing saved gives the defaults" {
+    assert settings_from_saved(SavedSettings {}) == Settings { enabled: true, mode: .Zen, interval_seconds: 300 }
+}
+
+test "saved values are used" {
+    let saved = SavedSettings { enabled: .Some(0), mode: .Some("standard"), interval_seconds: .Some(60) }
+    assert settings_from_saved(saved) == Settings { enabled: false, mode: .Standard, interval_seconds: 60 }
+}
+
+test "an invalid value falls back alone" {
+    for seconds in [-1i64, 0, 4, 86_401] {
+        let saved = SavedSettings { enabled: .Some(0), mode: .Some("standard"), interval_seconds: .Some(seconds) }
+        assert settings_from_saved(saved) == Settings { enabled: false, mode: .Standard, interval_seconds: 300 }
+    }
+    let saved = SavedSettings { enabled: .Some(7), mode: .Some("Turbo"), interval_seconds: .Some(5) }
+    assert settings_from_saved(saved) == Settings { enabled: true, mode: .Zen, interval_seconds: 5 }
+}
+
+test "every mode survives being saved" {
+    for mode in [Mode.Zen, .Standard] {
+        assert settings_from_saved(SavedSettings { mode: .Some(mode_name(mode)) }).mode == mode
+    }
+}
+
+test "every preset is valid" {
+    for seconds in INTERVAL_PRESETS { assert is_valid_interval(seconds) }
+}

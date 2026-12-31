@@ -13,6 +13,7 @@ Package {
             "bloodshot_button_held"
             "bloodshot_displays_read"
             "bloodshot_idle_seconds"
+            "bloodshot_interval_add"
             "bloodshot_on_event"
             "bloodshot_permission_explain"
             "bloodshot_pointer_can_post"
@@ -21,6 +22,11 @@ Package {
             "bloodshot_pointer_request_access"
             "bloodshot_power_acquire"
             "bloodshot_power_release"
+            "bloodshot_preference_read_number"
+            "bloodshot_preference_read_text"
+            "bloodshot_preference_write_bool"
+            "bloodshot_preference_write_number"
+            "bloodshot_preference_write_text"
             "bloodshot_random_seed"
             "bloodshot_session_read"
             "bloodshot_timer_start"
@@ -31,6 +37,7 @@ Package {
             c_sources: [
                 "src/platform/macos/bridge.m"
                 "src/platform/macos/pointer.m"
+                "src/platform/macos/preferences.m"
                 "src/platform/macos/sensors.m"
             ]
             c_flags: ["-std=c17", "-fobjc-arc", "-Wall", "-Wextra"]

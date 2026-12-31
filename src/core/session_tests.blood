@@ -18,7 +18,13 @@ fn ready(now_ms: u64, idle_ms: u64) -> Snapshot {
     }
 }
 
-fn active(mode: Mode) -> Session { Session { state: .Active { since_ms: 0 }, mode, interval_ms: 10_000 } }
+fn active(mode: Mode) -> Session {
+    Session { state: .Active { since_ms: 0 }, settings: Settings { mode, interval_seconds: 10 } }
+}
+
+fn tray(session: Session, status: str) -> Effect {
+    .UpdateTray { settings: session.settings, status: status.clone() }
+}
 
 /// Runs a whole burst and returns how many moves were sent.
 fn finish_burst(mut session: Session, now: Snapshot) -> u64 {
@@ -34,21 +40,23 @@ test "starting holds the power request and shows the status" {
     assert step(mut session, .Started, Snapshot { now_ms: 1000 }) == [
         .AcquirePower,
         .StartTimer,
-        .UpdateTray { enabled: true, mode: .Zen, status: "Keeping the display on (0:00:00)" },
+        .UpdateTray { settings: Settings {}, status: "Keeping the display on (0:00:00)" },
     ]
 }
 
 test "the timer updates the elapsed time" {
     let session = active(.Zen)
     assert step(mut session, .TimerFired, Snapshot { now_ms: 3_725_000 }) == [
-        .UpdateTray { enabled: true, mode: .Zen, status: "Keeping the display on (1:02:05)" },
+        tray(session, "Keeping the display on (1:02:05)"),
     ]
 }
 
 test "switching off releases everything once" {
     let session = active(.Zen)
-    assert step(mut session, .ToggleSelected, Snapshot {})
-        == [.StopTimer, .ReleasePower, .UpdateTray { enabled: false, mode: .Zen, status: "Off" }]
+    let effects = step(mut session, .ToggleSelected, Snapshot {})
+    assert !session.settings.enabled
+    assert effects
+        == [.SaveSettings { settings: session.settings }, .StopTimer, .ReleasePower, tray(session, "Off")]
     assert step(mut session, .TimerFired, Snapshot {}) == []
 }
 
@@ -56,7 +64,7 @@ test "a failed power request is reported and can be retried" {
     let session = Session {}
     let _ = step(mut session, .Started, Snapshot {})
     assert step(mut session, .PowerFailed, Snapshot {})
-        == [.UpdateTray { enabled: true, mode: .Zen, status: "Could not keep the display on" }]
+        == [.UpdateTray { settings: Settings {}, status: "Could not keep the display on" }]
     let _ = step(mut session, .ToggleSelected, Snapshot {})
     assert session.state == .Disabled
     let _ = step(mut session, .ToggleSelected, Snapshot { now_ms: 7 })
@@ -101,7 +109,7 @@ test "its own input doesn't end the cycles" {
     let _ = finish_burst(mut session, ready(60_100, 0))
     // The burst reset the idle time 340 ms after it started.
     let _ = step(mut session, .TimerFired, ready(61_000, 660))
-    assert session.last_cycle_ms == .Some(60_000)
+    assert session.user_away
     let _ = step(mut session, .TimerFired, ready(69_999, 9_659))
     assert session.burst.len() == 0
     let _ = step(mut session, .TimerFired, ready(70_000, 9_660))
@@ -124,7 +132,7 @@ test "when the user returns, a whole idle interval is needed again" {
     let _ = step(mut session, .TimerFired, ready(60_000, 60_000))
     let _ = finish_burst(mut session, ready(60_100, 0))
     let _ = step(mut session, .TimerFired, ready(65_000, 100))
-    assert session.last_cycle_ms == .None
+    assert !session.user_away
     let _ = step(mut session, .TimerFired, ready(71_000, 6_100))
     assert session.burst.len() == 0
     let _ = step(mut session, .TimerFired, ready(75_000, 10_100))
@@ -135,7 +143,6 @@ test "a late timer runs one cycle, and switching off and on runs none early" {
     let session = active(.Standard)
     let _ = step(mut session, .TimerFired, ready(500_000, 500_000))
     let _ = finish_burst(mut session, ready(500_100, 0))
-    assert session.next_cycle_ms == 510_000
     let _ = step(mut session, .ToggleSelected, ready(501_000, 900))
     let _ = step(mut session, .ToggleSelected, ready(502_000, 1_900))
     let _ = step(mut session, .TimerFired, ready(509_000, 10_000))
@@ -172,10 +179,12 @@ test "a burst is cancelled when something changes during it" {
         assert step(mut session, .BurstTimerFired, now) == [.StopBurstTimer]
         assert step(mut session, .BurstTimerFired, ready(60_110, 0)) == []
     }
-    for event in [Event.ToggleSelected, .QuitSelected, .ModeSelected { mode: .Zen }] {
+    for event in [Event.ToggleSelected, .QuitSelected, .ModeSelected { mode: .Zen }, .IntervalSelected { seconds: 60 }] {
         let session = active(.Standard)
         let _ = step(mut session, .TimerFired, ready(60_000, 60_000))
-        assert step(mut session, event, ready(60_100, 0))[0] == .StopBurstTimer
+        let stopped = false
+        for effect in step(mut session, event, ready(60_100, 0)) { if effect == .StopBurstTimer { stopped = true } }
+        assert stopped
         assert step(mut session, .BurstTimerFired, ready(60_110, 0)) == []
     }
 }
@@ -190,10 +199,10 @@ test "a display removed during a burst gets no moves" {
 test "standard explains the permission once and keeps the display on without it" {
     let session = active(.Zen)
     let waiting = "Display on. Standard needs permission to move the pointer"
-    assert step(mut session, .ModeSelected { mode: .Standard }, Snapshot {})
-        == [.UpdateTray { enabled: true, mode: .Standard, status: waiting.clone() }, .ExplainPermission]
-    assert step(mut session, .TimerFired, Snapshot {})
-        == [.UpdateTray { enabled: true, mode: .Standard, status: waiting }]
+    let effects = step(mut session, .ModeSelected { mode: .Standard }, Snapshot {})
+    assert effects
+        == [.SaveSettings { settings: session.settings }, tray(session, waiting), .ExplainPermission]
+    assert step(mut session, .TimerFired, Snapshot {}) == [tray(session, waiting)]
     let _ = step(mut session, .TimerFired, ready(60_000, 60_000))
     assert session.burst.len() == BURST_MOVES
 }
@@ -201,12 +210,50 @@ test "standard explains the permission once and keeps the display on without it"
 test "declining the permission goes back to zen" {
     let session = active(.Standard)
     let _ = step(mut session, .PermissionDeclined, Snapshot {})
-    assert session.mode == .Zen
+    assert session.settings.mode == .Zen
 }
 
 test "standard needs no explanation once permitted" {
     let session = active(.Zen)
     let effects = step(mut session, .ModeSelected { mode: .Standard }, ready(1000, 0))
-    assert effects.len() == 1
-    assert session.mode == .Standard
+    assert session.settings.mode == .Standard
+    for effect in effects { assert effect != .ExplainPermission }
+}
+
+test "starting follows the saved settings" {
+    let off = Session { settings: Settings { enabled: false } }
+    assert step(mut off, .Started, Snapshot {}) == [tray(off, "Off")]
+    assert off.state == .Disabled
+
+    // Without permission it waits quietly: only choosing Standard explains it.
+    let standard = Session { settings: Settings { mode: .Standard } }
+    for effect in step(mut standard, .Started, Snapshot {}) { assert effect != .ExplainPermission }
+    assert standard.state is .Active { .. }
+}
+
+test "a shorter interval applies right away" {
+    let session = active(.Standard)
+    session.settings.interval_seconds = 1800
+    let _ = step(mut session, .TimerFired, ready(2_000_000, 2_000_000))
+    let _ = finish_burst(mut session, ready(2_000_100, 0))
+    let effects = step(mut session, .IntervalSelected { seconds: 60 }, ready(2_010_000, 0))
+    assert effects[0] == .SaveSettings { settings: session.settings }
+    assert session.settings.interval_seconds == 60
+    let _ = step(mut session, .TimerFired, ready(2_069_000, 59_000))
+    assert session.burst.len() == 0
+    let _ = step(mut session, .TimerFired, ready(2_070_000, 60_000))
+    assert session.burst.len() == BURST_MOVES
+}
+
+test "an invalid interval changes nothing" {
+    let session = active(.Standard)
+    assert step(mut session, .IntervalSelected { seconds: 0 }, ready(0, 0)) == []
+    assert session.settings.interval_seconds == 10
+}
+
+test "intervals are named in their largest exact unit" {
+    assert interval_text(60) == "1 minute"
+    assert interval_text(300) == "5 minutes"
+    assert interval_text(90) == "90 seconds"
+    assert interval_text(3600) == "1 hour"
 }

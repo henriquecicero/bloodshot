@@ -5,6 +5,8 @@ namespace bloodshot
 
 /// The native calls implemented in `bridge.m`. All of them run on the main thread.
 extern service Bridge {
+    /// Adds a choice to the interval menu. Call it before `run`.
+    fn add_interval(seconds: u64, title: [u8]) = "bloodshot_interval_add"
     /// Shows the tray icon and blocks until `stop`. Returns 0, or 1 if the icon can't be created.
     fn run(
         session: u64,
@@ -15,7 +17,13 @@ extern service Bridge {
         quit: std.ffi.CStr,
     ) -> i32 = "bloodshot_app_run"
     fn stop() = "bloodshot_app_stop"
-    fn update_tray(enabled: bool, standard: bool, status: [u8]) = "bloodshot_tray_update"
+    fn update_tray(
+        enabled: bool,
+        standard: bool,
+        interval_seconds: u64,
+        interval: [u8],
+        status: [u8],
+    ) = "bloodshot_tray_update"
     fn start_timer() = "bloodshot_timer_start"
     fn stop_timer() = "bloodshot_timer_stop"
     fn start_burst_timer() = "bloodshot_burst_timer_start"
@@ -36,8 +44,8 @@ const DELIVERED: i32 = 0
 const BUSY: i32 = 1
 const REJECTED: i32 = 2
 
-/// Keep these codes in step with `bridge.m`.
-fn event_from_code(code: i32) -> Option<Event> {
+/// Keep these codes in step with `bridge.m`. Only the interval event uses the value.
+fn event_from_code(code: i32, value: u64) -> Option<Event> {
     match code {
         1 => .Some(.Started)
         2 => .Some(.ToggleSelected)
@@ -47,14 +55,16 @@ fn event_from_code(code: i32) -> Option<Event> {
         6 => .Some(.ModeSelected { mode: .Standard })
         7 => .Some(.PermissionDeclined)
         8 => .Some(.BurstTimerFired)
+        9 => .Some(.IntervalSelected { seconds: value })
         _ => .None
     }
 }
 
 /// Called by the bridge for every native event. `BUSY` asks the bridge to queue the event again.
 @export("bloodshot_on_event")
-pub fn on_event(session: u64, code: i32, now_ms: u64) -> i32 needs { Bridge, Pointer, Sensors } {
-    match event_from_code(code) {
+pub fn on_event(session: u64, code: i32, value: u64, now_ms: u64) -> i32
+    needs { Bridge, Pointer, Preferences, Sensors } {
+    match event_from_code(code, value) {
         .Some(event) => deliver(session, event, read_snapshot(now_ms))
         .None => REJECTED
     }
@@ -74,7 +84,7 @@ fn read_snapshot(now_ms: u64) -> Snapshot needs { Pointer, Sensors } {
 }
 
 /// The session is put back before any effect runs, because a native call may deliver another event.
-fn deliver(session: u64, event: Event, now: Snapshot) -> i32 needs { Bridge, Pointer } {
+fn deliver(session: u64, event: Event, now: Snapshot) -> i32 needs { Bridge, Pointer, Preferences } {
     match std.hot.try_box_claim<Session>(session) {
         .Claimed { value } => {
             let current = value
@@ -96,7 +106,16 @@ fn deliver(session: u64, event: Event, now: Snapshot) -> i32 needs { Bridge, Poi
                     .ExplainPermission => {
                         Bridge.explain_permission(PERMISSION_TITLE, PERMISSION_MESSAGE, PERMISSION_CONTINUE, PERMISSION_DECLINE)
                     }
-                    .UpdateTray { enabled, mode, status } => Bridge.update_tray(enabled, mode == .Standard, status)
+                    .SaveSettings { settings } => save_settings(settings)
+                    .UpdateTray { settings, status } => {
+                        Bridge.update_tray(
+                            settings.enabled,
+                            settings.mode == .Standard,
+                            settings.interval_seconds,
+                            "Interval: ${interval_text(settings.interval_seconds)}",
+                            status,
+                        )
+                    }
                     .StopApp => Bridge.stop()
                 }
             }

@@ -21,6 +21,7 @@ enum {
     EVENT_STANDARD_SELECTED = 6,
     EVENT_PERMISSION_DECLINED = 7,
     EVENT_BURST_TIMER_FIRED = 8,
+    EVENT_INTERVAL_SELECTED = 9,
 };
 enum { DELIVERED = 0, BUSY = 1, REJECTED = 2 };
 
@@ -28,7 +29,7 @@ enum { DELIVERED = 0, BUSY = 1, REJECTED = 2 };
 extern bool bloodshot_pointer_request_access(void);
 
 // Implemented in bridge.blood.
-extern int32_t bloodshot_on_event(uint64_t session, int32_t code, uint64_t now_ms);
+extern int32_t bloodshot_on_event(uint64_t session, int32_t code, uint64_t value, uint64_t now_ms);
 
 // Everything below is used on the main thread only. The session is 0 while the app isn't running.
 static uint64_t current_session = 0;
@@ -39,21 +40,27 @@ static NSMenuItem *status_line = nil;
 static NSMenuItem *toggle_item = nil;
 static NSMenuItem *zen_item = nil;
 static NSMenuItem *standard_item = nil;
+static NSMenuItem *interval_item = nil;
+static NSMenu *interval_menu = nil;
 static NSTimer *timer = nil;
 static NSTimer *burst_timer = nil;
 static id<NSObject> activity = nil;
 static NSAlert *permission_alert = nil;
 static IOPMAssertionID power_assertion = kIOPMNullAssertionID;
 
-static void deliver(int32_t code) {
+static void deliver(int32_t code, uint64_t value) {
     if (current_session == 0) return;
     uint64_t now_ms = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / NSEC_PER_MSEC;
-    int32_t result = bloodshot_on_event(current_session, code, now_ms);
+    int32_t result = bloodshot_on_event(current_session, code, value, now_ms);
     if (result == BUSY) {
-        dispatch_async(dispatch_get_main_queue(), ^{ deliver(code); });
+        dispatch_async(dispatch_get_main_queue(), ^{ deliver(code, value); });
     } else if (result != DELIVERED) {
         NSLog(@"Bloodshot: event %d was rejected", code);
     }
+}
+
+static void deliver_event(int32_t code) {
+    deliver(code, 0);
 }
 
 @interface BloodshotTarget : NSObject <NSApplicationDelegate>
@@ -67,27 +74,31 @@ static void deliver(int32_t code) {
                                                        andSelector:@selector(handleQuitEvent:withReply:)
                                                      forEventClass:kCoreEventClass
                                                         andEventID:kAEQuitApplication];
-    deliver(EVENT_STARTED);
+    deliver_event(EVENT_STARTED);
 }
 
 - (void)toggleSelected:(id)sender {
     (void)sender;
-    deliver(EVENT_TOGGLE_SELECTED);
+    deliver_event(EVENT_TOGGLE_SELECTED);
 }
 
 - (void)zenSelected:(id)sender {
     (void)sender;
-    deliver(EVENT_ZEN_SELECTED);
+    deliver_event(EVENT_ZEN_SELECTED);
 }
 
 - (void)standardSelected:(id)sender {
     (void)sender;
-    deliver(EVENT_STANDARD_SELECTED);
+    deliver_event(EVENT_STANDARD_SELECTED);
+}
+
+- (void)intervalSelected:(NSMenuItem *)sender {
+    deliver(EVENT_INTERVAL_SELECTED, (uint64_t)sender.tag);
 }
 
 - (void)quitSelected:(id)sender {
     (void)sender;
-    deliver(EVENT_QUIT_SELECTED);
+    deliver_event(EVENT_QUIT_SELECTED);
 }
 
 // The default handler calls terminate:, which exits the process before Blood can clean up.
@@ -95,7 +106,7 @@ static void deliver(int32_t code) {
               withReply:(NSAppleEventDescriptor *)reply {
     (void)event;
     (void)reply;
-    deliver(EVENT_QUIT_SELECTED);
+    deliver_event(EVENT_QUIT_SELECTED);
 }
 @end
 
@@ -103,6 +114,14 @@ static void deliver(int32_t code) {
 static NSString *text(const char *utf8) {
     NSString *string = [NSString stringWithUTF8String:utf8];
     return string != nil ? string : @"";
+}
+
+void bloodshot_interval_add(uint64_t seconds, const uint8_t *title, size_t title_len) {
+    NSString *string = [[NSString alloc] initWithBytes:title length:title_len encoding:NSUTF8StringEncoding];
+    if (string == nil) return;
+    if (interval_menu == nil) interval_menu = [NSMenu new];
+    NSMenuItem *item = [interval_menu addItemWithTitle:string action:@selector(intervalSelected:) keyEquivalent:@""];
+    item.tag = (NSInteger)seconds;
 }
 
 int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *toggle, const char *zen,
@@ -131,6 +150,9 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
                                         action:@selector(standardSelected:)
                                  keyEquivalent:@""];
         standard_item.target = target;
+        interval_item = [menu addItemWithTitle:@"" action:nil keyEquivalent:@""];
+        interval_item.submenu = interval_menu;
+        for (NSMenuItem *choice in interval_menu.itemArray) choice.target = target;
         [menu addItem:[NSMenuItem separatorItem]];
         NSMenuItem *quit_item = [menu addItemWithTitle:text(quit)
                                                 action:@selector(quitSelected:)
@@ -151,6 +173,7 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
         toggle_item.target = nil;
         zen_item.target = nil;
         standard_item.target = nil;
+        for (NSMenuItem *choice in interval_menu.itemArray) choice.target = nil;
         quit_item.target = nil;
         [bar removeStatusItem:item];
         status_item = nil;
@@ -159,6 +182,8 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
         toggle_item = nil;
         zen_item = nil;
         standard_item = nil;
+        interval_item = nil;
+        interval_menu = nil;
         app_title = nil;
         return 0;
     }
@@ -188,15 +213,24 @@ void bloodshot_app_stop(void) {
     [NSApp postEvent:wake atStart:YES];
 }
 
-void bloodshot_tray_update(bool enabled, bool standard, const uint8_t *status, size_t status_len) {
+void bloodshot_tray_update(bool enabled, bool standard, uint64_t interval_seconds, const uint8_t *interval,
+                           size_t interval_len, const uint8_t *status, size_t status_len) {
     if (current_session == 0) return;
     NSString *line = [[NSString alloc] initWithBytes:status length:status_len encoding:NSUTF8StringEncoding];
-    if (line == nil) return;
+    NSString *interval_title = [[NSString alloc] initWithBytes:interval
+                                                        length:interval_len
+                                                      encoding:NSUTF8StringEncoding];
+    if (line == nil || interval_title == nil) return;
 
     status_line.title = line;
     toggle_item.state = enabled ? NSControlStateValueOn : NSControlStateValueOff;
     zen_item.state = standard ? NSControlStateValueOff : NSControlStateValueOn;
     standard_item.state = standard ? NSControlStateValueOn : NSControlStateValueOff;
+    interval_item.title = interval_title;
+    for (NSMenuItem *choice in interval_menu.itemArray) {
+        bool chosen = (uint64_t)choice.tag == interval_seconds;
+        choice.state = chosen ? NSControlStateValueOn : NSControlStateValueOff;
+    }
 
     NSStatusBarButton *button = status_item.button;
     NSString *label = [NSString stringWithFormat:@"%@: %@", app_title, line];
@@ -218,7 +252,7 @@ void bloodshot_timer_start(void) {
                                    repeats:YES
                                      block:^(NSTimer *fired) {
                                          (void)fired;
-                                         deliver(EVENT_TIMER_FIRED);
+                                         deliver_event(EVENT_TIMER_FIRED);
                                      }];
     // The common modes include menu tracking, so the timer keeps firing while the menu is open.
     [[NSRunLoop mainRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
@@ -235,7 +269,7 @@ void bloodshot_burst_timer_start(void) {
                                          repeats:YES
                                            block:^(NSTimer *fired) {
                                                (void)fired;
-                                               deliver(EVENT_BURST_TIMER_FIRED);
+                                               deliver_event(EVENT_BURST_TIMER_FIRED);
                                            }];
     [[NSRunLoop mainRunLoop] addTimer:burst_timer forMode:NSRunLoopCommonModes];
 }
@@ -262,7 +296,7 @@ void bloodshot_permission_explain(const char *title, const char *message, const 
         if (response == NSAlertFirstButtonReturn) {
             bloodshot_pointer_request_access();
         } else if (response == NSAlertSecondButtonReturn) {
-            deliver(EVENT_PERMISSION_DECLINED);
+            deliver_event(EVENT_PERMISSION_DECLINED);
         }
     });
 }
