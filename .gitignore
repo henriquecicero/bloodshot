@@ -2,3 +2,4 @@
 /bloodshot
 *.o
 .DS_Store
+/dist/
