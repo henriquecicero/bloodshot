@@ -1,0 +1,22 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace bloodshot
+
+test "idle time rejects failed readings" {
+    assert idle_ms_from(0.0) == .Some(0)
+    assert idle_ms_from(12.5) == .Some(12_500)
+    assert idle_ms_from(-1.0) == .None
+    assert idle_ms_from(1.0e300) == .None
+    assert idle_ms_from(0.0 / 0.0) == .None
+}
+
+test "lock state follows the session keys" {
+    assert lock_state_from(KEY_TRUE, KEY_MISSING) == .Unlocked
+    assert lock_state_from(KEY_TRUE, KEY_FALSE) == .Unlocked
+    assert lock_state_from(KEY_TRUE, KEY_TRUE) == .Locked
+    assert lock_state_from(KEY_TRUE, KEY_UNREADABLE) == .Unknown
+    assert lock_state_from(KEY_FALSE, KEY_TRUE) == .Inactive
+    assert lock_state_from(KEY_MISSING, KEY_TRUE) == .Unknown
+    assert lock_state_from(KEY_UNREADABLE, KEY_MISSING) == .Unknown
+}

@@ -1,0 +1,45 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace bloodshot
+
+/// Native readings that need no permission. Implemented in `sensors.m`.
+extern service Sensors {
+    /// Seconds since the last keyboard or pointer event.
+    fn idle_seconds() -> f64 = "bloodshot_idle_seconds"
+    /// Reads two keys of the login session. Returns 0, or 1 if the session can't be read.
+    fn read_session(mut on_console: i32, mut locked: i32) -> i32 = "bloodshot_session_read"
+}
+
+// How `sensors.m` reports a key of the session dictionary.
+const KEY_FALSE: i32 = 0
+const KEY_TRUE: i32 = 1
+const KEY_MISSING: i32 = 2
+const KEY_UNREADABLE: i32 = 3
+
+@derive(Copy, Eq, Show)
+pub enum LockState { Unlocked, Locked, Inactive, Unknown }
+
+/// `.None` means the reading failed, never that the user is active.
+pub fn idle_ms() -> Option<u64> needs { Sensors } { idle_ms_from(Sensors.idle_seconds()) }
+
+pub fn lock_state() -> LockState needs { Sensors } {
+    let on_console = KEY_MISSING
+    let locked = KEY_MISSING
+    if Sensors.read_session(mut on_console, mut locked) != 0 { return .Unknown }
+    lock_state_from(on_console, locked)
+}
+
+fn idle_ms_from(seconds: f64) -> Option<u64> {
+    // The comparison is false for NaN. The upper limit, about 31 years, also rejects infinity.
+    if seconds >= 0.0 && seconds < 1.0e9 { .Some((seconds * 1000.0).to_u64()) } else { .None }
+}
+
+/// A missing locked key means unlocked: macOS only adds it while the screen is locked.
+fn lock_state_from(on_console: i32, locked: i32) -> LockState {
+    if on_console == KEY_FALSE { return .Inactive }
+    if on_console != KEY_TRUE { return .Unknown }
+    if locked == KEY_TRUE { return .Locked }
+    if locked == KEY_FALSE || locked == KEY_MISSING { return .Unlocked }
+    .Unknown
+}

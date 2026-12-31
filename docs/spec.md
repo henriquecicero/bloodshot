@@ -309,8 +309,10 @@ Native API choices are proposals to validate in the stages of section 12.
 | Locked key is 1 | Locked |
 | Valid dictionary, on console, locked key missing or 0 | Unlocked |
 
-A missing locked key means unlocked. This was observed on an M1 Mac running macOS 27.2.1; the locked state itself has not been tested.
+A missing locked key means unlocked. Locking and unlocking the screen was tested on an Apple Silicon Mac running macOS 27.2.1: the reading changed to locked and back. Idle time kept counting while the screen was locked. The inactive state, with another user in front, has not been tested.
 
+- **Idle time:** `CGEventSourceSecondsSinceLastEventType` needs no permission. With the user active on macOS 27.2.1, it reported up to 1.8 s more idle time than the `HIDIdleTime` value of IOKit, sampled over 25 s. The user's return can therefore be noticed that much later. How each one reacts to synthetic input has not been tested yet.
+- **Checking the readings:** `blood run bloodshot.probe.main` prints idle time and lock state once a second for a minute.
 - **Coordinates:** use CoreGraphics coordinates throughout and convert only when calling AppKit.
 - **App Nap:** hold an activity token only during a session.
 

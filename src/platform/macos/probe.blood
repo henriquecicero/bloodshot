@@ -1,0 +1,18 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+/// Prints the native readings once a second for a minute, to check them on a real system:
+/// `blood run bloodshot.probe.main`
+namespace bloodshot.probe
+
+const READINGS: u64 = 60
+
+pub fn main() needs { std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+    provide { bloodshot.Sensors } {
+        for second in 0..READINGS {
+            let idle = match bloodshot.idle_ms() { .Some(ms) => "$ms ms", .None => "unknown" }
+            std.sys.Stdio.write_out("$second s: idle $idle, screen ${bloodshot.lock_state()}\n")?
+            std.sys.Clock.sleep(std.time.seconds(1))
+        }
+    }
+}
