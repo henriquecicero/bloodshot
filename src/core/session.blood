@@ -4,24 +4,70 @@
 namespace bloodshot
 
 @derive(Copy, Eq, Show)
-pub enum Event { QuitSelected }
+pub enum Event { Started, ToggleSelected, TimerFired, PowerFailed, QuitSelected }
+
+@derive(Eq, Show)
+pub enum Effect {
+    AcquirePower
+    ReleasePower
+    StartTimer
+    StopTimer
+    UpdateTray { enabled: bool, status: str }
+    StopApp
+}
 
 @derive(Copy, Eq, Show)
-pub enum Effect { StopApp }
+pub enum State { Disabled, Active { since_ms: u64 }, Error, Quitting }
 
+/// The power request and the timer are held only in `Active`.
 @derive(Copy, Eq, Show)
-pub enum State { Running, Quitting }
-
-@derive(Copy, Eq, Show)
-pub struct Session { pub state: State = .Running }
+pub struct Session { pub state: State = .Disabled }
 
 /// Applies one event and returns the effects to run once the session has been put back.
-pub fn step(mut session: Session, event: Event) -> Vec<Effect> {
+/// `now_ms` comes from a monotonic clock.
+pub fn step(mut session: Session, event: Event, now_ms: u64) -> Vec<Effect> {
     match event {
-        .QuitSelected => {
-            if session.state == .Quitting { return [] }
-            session.state = .Quitting
-            [.StopApp]
+        .Started => if session.state == .Disabled { activate(mut session, now_ms) } else { [] }
+        .ToggleSelected => match session.state {
+            .Disabled => activate(mut session, now_ms)
+            .Active { .. } => {
+                session.state = .Disabled
+                [.StopTimer, .ReleasePower, update_tray(session, now_ms)]
+            }
+            .Error => {
+                session.state = .Disabled
+                [update_tray(session, now_ms)]
+            }
+            .Quitting => []
         }
+        .TimerFired => if session.state is .Active { .. } { [update_tray(session, now_ms)] } else { [] }
+        .PowerFailed => {
+            if session.state is .Active { .. } {
+                session.state = .Error
+                [update_tray(session, now_ms)]
+            } else { [] }
+        }
+        .QuitSelected => {
+            let before = session.state
+            session.state = .Quitting
+            match before {
+                .Active { .. } => [.StopTimer, .ReleasePower, .StopApp]
+                .Disabled | .Error => [.StopApp]
+                .Quitting => []
+            }
+        }
+    }
+}
+
+/// `AcquirePower` comes first: if it fails, the effects after it are dropped.
+fn activate(mut session: Session, now_ms: u64) -> Vec<Effect> {
+    session.state = .Active { since_ms: now_ms }
+    [.AcquirePower, .StartTimer, update_tray(session, now_ms)]
+}
+
+fn update_tray(session: Session, now_ms: u64) -> Effect {
+    .UpdateTray {
+        enabled: session.state is .Active { .. } | .Error,
+        status: status_text(session.state, now_ms),
     }
 }

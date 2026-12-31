@@ -3,14 +3,17 @@
 
 namespace bloodshot
 
-// No app runs here, so the real bridge has nothing to stop.
+const STARTED: i32 = 1
+const QUIT_SELECTED: i32 = 4
+
+// No app runs here, so the real bridge does nothing and refuses the power request.
 
 @target(os: "macos")
-test "a quit event reaches the session" {
+test "a refused power request ends in the error state" {
     provide { Bridge } {
         let handle = std.hot.box_new(Session {})
-        assert on_event(handle, EVENT_QUIT_SELECTED) == DELIVERED
-        assert std.hot.box_into_inner<Session>(handle).state == .Quitting
+        assert on_event(handle, STARTED, 0) == DELIVERED
+        assert std.hot.box_into_inner<Session>(handle).state == .Error
     }
 }
 
@@ -19,10 +22,10 @@ test "an event during another callback is busy, then delivered" {
     provide { Bridge } {
         let handle = std.hot.box_new(Session {})
         let held = std.hot.box_take<Session>(handle)
-        assert on_event(handle, EVENT_QUIT_SELECTED) == BUSY
+        assert on_event(handle, QUIT_SELECTED, 0) == BUSY
         std.hot.box_put(handle, held)
-        assert on_event(handle, EVENT_QUIT_SELECTED) == DELIVERED
-        assert std.hot.try_box_drop<Session>(handle)
+        assert on_event(handle, QUIT_SELECTED, 0) == DELIVERED
+        assert std.hot.box_into_inner<Session>(handle).state == .Quitting
     }
 }
 
@@ -30,8 +33,8 @@ test "an event during another callback is busy, then delivered" {
 test "unknown codes and freed sessions are rejected" {
     provide { Bridge } {
         let handle = std.hot.box_new(Session {})
-        assert on_event(handle, 99) == REJECTED
+        assert on_event(handle, 99, 0) == REJECTED
         assert std.hot.try_box_drop<Session>(handle)
-        assert on_event(handle, EVENT_QUIT_SELECTED) == REJECTED
+        assert on_event(handle, QUIT_SELECTED, 0) == REJECTED
     }
 }

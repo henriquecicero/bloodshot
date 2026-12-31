@@ -3,9 +3,45 @@
 
 namespace bloodshot
 
-test "quit stops the app once" {
+test "starting holds the power request and shows the status" {
     let session = Session {}
-    assert step(mut session, .QuitSelected) == [.StopApp]
-    assert session.state == .Quitting
-    assert step(mut session, .QuitSelected) == []
+    assert step(mut session, .Started, 1000) == [
+        .AcquirePower,
+        .StartTimer,
+        .UpdateTray { enabled: true, status: "Keeping the display on (0:00:00)" },
+    ]
+}
+
+test "the timer updates the elapsed time" {
+    let session = Session { state: .Active { since_ms: 1000 } }
+    assert step(mut session, .TimerFired, 3_726_000) == [
+        .UpdateTray { enabled: true, status: "Keeping the display on (1:02:05)" },
+    ]
+}
+
+test "switching off releases everything once" {
+    let session = Session { state: .Active { since_ms: 0 } }
+    assert step(mut session, .ToggleSelected, 0)
+        == [.StopTimer, .ReleasePower, .UpdateTray { enabled: false, status: "Off" }]
+    assert step(mut session, .TimerFired, 0) == []
+}
+
+test "a failed power request is reported and can be retried" {
+    let session = Session {}
+    let _ = step(mut session, .Started, 0)
+    assert step(mut session, .PowerFailed, 0)
+        == [.UpdateTray { enabled: true, status: "Could not keep the display on" }]
+    assert step(mut session, .ToggleSelected, 0) == [.UpdateTray { enabled: false, status: "Off" }]
+    let _ = step(mut session, .ToggleSelected, 7)
+    assert session.state == .Active { since_ms: 7 }
+}
+
+test "quit releases what is held and stops the app once" {
+    let session = Session { state: .Active { since_ms: 0 } }
+    assert step(mut session, .QuitSelected, 0) == [.StopTimer, .ReleasePower, .StopApp]
+    assert step(mut session, .QuitSelected, 0) == []
+    assert step(mut session, .ToggleSelected, 0) == []
+
+    let idle = Session {}
+    assert step(mut idle, .QuitSelected, 0) == [.StopApp]
 }

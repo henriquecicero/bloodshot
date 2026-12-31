@@ -1,0 +1,24 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace bloodshot
+
+/// The status line in the menu.
+pub fn status_text(state: State, now_ms: u64) -> str {
+    match state {
+        .Disabled => "Off"
+        .Active { since_ms } => {
+            let elapsed_ms = if now_ms > since_ms { now_ms - since_ms } else { 0 }
+            "Keeping the display on (${duration_text(elapsed_ms / 1000)})"
+        }
+        .Error => "Could not keep the display on"
+        .Quitting => "Quitting"
+    }
+}
+
+/// Formats seconds as `h:mm:ss`.
+fn duration_text(seconds: u64) -> str {
+    "${seconds / 3600}:${two_digits(seconds / 60 % 60)}:${two_digits(seconds % 60)}"
+}
+
+fn two_digits(n: u64) -> str { if n < 10 { "0$n" } else { "$n" } }

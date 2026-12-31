@@ -3,32 +3,63 @@
 
 namespace bloodshot
 
-/// The AppKit calls implemented in `bridge.m`. All of them run on the main thread.
+/// The native calls implemented in `bridge.m`. All of them run on the main thread.
 extern service Bridge {
     /// Shows the tray icon and blocks until `stop`. Returns 0, or 1 if the icon can't be created.
-    fn run(session: u64, app_name: std.ffi.CStr, quit_title: std.ffi.CStr) -> i32 = "bloodshot_app_run"
+    fn run(session: u64, app_name: std.ffi.CStr, toggle_title: std.ffi.CStr, quit_title: std.ffi.CStr) -> i32 = "bloodshot_app_run"
     fn stop() = "bloodshot_app_stop"
+    fn update_tray(enabled: bool, status: [u8]) = "bloodshot_tray_update"
+    fn start_timer() = "bloodshot_timer_start"
+    fn stop_timer() = "bloodshot_timer_stop"
+    /// Keeps the display on until `release_power`. Returns 0 on success.
+    fn acquire_power(reason: std.ffi.CStr) -> i32 = "bloodshot_power_acquire"
+    fn release_power() = "bloodshot_power_release"
 }
-
-// Keep these codes in step with `bridge.m`.
-const EVENT_QUIT_SELECTED: i32 = 1
 
 const DELIVERED: i32 = 0
 const BUSY: i32 = 1
 const REJECTED: i32 = 2
 
-/// Called by the bridge for every native event. The session is put back before any effect runs,
-/// because a native call may deliver another event. `BUSY` asks the bridge to queue the event again.
+/// Keep these codes in step with `bridge.m`.
+fn event_from_code(code: i32) -> Option<Event> {
+    match code {
+        1 => .Some(.Started)
+        2 => .Some(.ToggleSelected)
+        3 => .Some(.TimerFired)
+        4 => .Some(.QuitSelected)
+        _ => .None
+    }
+}
+
+/// Called by the bridge for every native event. `BUSY` asks the bridge to queue the event again.
 @export("bloodshot_on_event")
-pub fn on_event(session: u64, code: i32) -> i32 needs { Bridge } {
-    if code != EVENT_QUIT_SELECTED { return REJECTED }
+pub fn on_event(session: u64, code: i32, now_ms: u64) -> i32 needs { Bridge } {
+    match event_from_code(code) {
+        .Some(event) => deliver(session, event, now_ms)
+        .None => REJECTED
+    }
+}
+
+/// The session is put back before any effect runs, because a native call may deliver another event.
+fn deliver(session: u64, event: Event, now_ms: u64) -> i32 needs { Bridge } {
     match std.hot.try_box_claim<Session>(session) {
         .Claimed { value } => {
             let current = value
-            let effects = step(mut current, .QuitSelected)
+            let effects = step(mut current, event, now_ms)
             std.hot.box_put(session, current)
             for effect in effects {
-                match effect { .StopApp => Bridge.stop() }
+                match effect {
+                    .AcquirePower => {
+                        if Bridge.acquire_power(c"Bloodshot is keeping the display on") != 0 {
+                            return deliver(session, .PowerFailed, now_ms)
+                        }
+                    }
+                    .ReleasePower => Bridge.release_power()
+                    .StartTimer => Bridge.start_timer()
+                    .StopTimer => Bridge.stop_timer()
+                    .UpdateTray { enabled, status } => Bridge.update_tray(enabled, status)
+                    .StopApp => Bridge.stop()
+                }
             }
             DELIVERED
         }
