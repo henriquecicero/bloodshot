@@ -1,0 +1,27 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace bloodshot
+
+@derive(Copy, Eq, Show)
+pub enum Event { QuitSelected }
+
+@derive(Copy, Eq, Show)
+pub enum Effect { StopApp }
+
+@derive(Copy, Eq, Show)
+pub enum State { Running, Quitting }
+
+@derive(Copy, Eq, Show)
+pub struct Session { pub state: State = .Running }
+
+/// Applies one event and returns the effects to run once the session has been put back.
+pub fn step(mut session: Session, event: Event) -> Vec<Effect> {
+    match event {
+        .QuitSelected => {
+            if session.state == .Quitting { return [] }
+            session.state = .Quitting
+            [.StopApp]
+        }
+    }
+}

@@ -1,0 +1,38 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace bloodshot
+
+/// The AppKit calls implemented in `bridge.m`. All of them run on the main thread.
+extern service Bridge {
+    /// Shows the tray icon and blocks until `stop`. Returns 0, or 1 if the icon can't be created.
+    fn run(session: u64, app_name: std.ffi.CStr, quit_title: std.ffi.CStr) -> i32 = "bloodshot_app_run"
+    fn stop() = "bloodshot_app_stop"
+}
+
+// Keep these codes in step with `bridge.m`.
+const EVENT_QUIT_SELECTED: i32 = 1
+
+const DELIVERED: i32 = 0
+const BUSY: i32 = 1
+const REJECTED: i32 = 2
+
+/// Called by the bridge for every native event. The session is put back before any effect runs,
+/// because a native call may deliver another event. `BUSY` asks the bridge to queue the event again.
+@export("bloodshot_on_event")
+pub fn on_event(session: u64, code: i32) -> i32 needs { Bridge } {
+    if code != EVENT_QUIT_SELECTED { return REJECTED }
+    match std.hot.try_box_claim<Session>(session) {
+        .Claimed { value } => {
+            let current = value
+            let effects = step(mut current, .QuitSelected)
+            std.hot.box_put(session, current)
+            for effect in effects {
+                match effect { .StopApp => Bridge.stop() }
+            }
+            DELIVERED
+        }
+        .Busy => BUSY
+        .Invalid => REJECTED
+    }
+}

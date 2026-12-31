@@ -1,0 +1,11 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace bloodshot
+
+test "quit stops the app once" {
+    let session = Session {}
+    assert step(mut session, .QuitSelected) == [.StopApp]
+    assert session.state == .Quitting
+    assert step(mut session, .QuitSelected) == []
+}

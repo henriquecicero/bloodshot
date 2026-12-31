@@ -1,0 +1,37 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace bloodshot
+
+// No app runs here, so the real bridge has nothing to stop.
+
+@target(os: "macos")
+test "a quit event reaches the session" {
+    provide { Bridge } {
+        let handle = std.hot.box_new(Session {})
+        assert on_event(handle, EVENT_QUIT_SELECTED) == DELIVERED
+        assert std.hot.box_into_inner<Session>(handle).state == .Quitting
+    }
+}
+
+@target(os: "macos")
+test "an event during another callback is busy, then delivered" {
+    provide { Bridge } {
+        let handle = std.hot.box_new(Session {})
+        let held = std.hot.box_take<Session>(handle)
+        assert on_event(handle, EVENT_QUIT_SELECTED) == BUSY
+        std.hot.box_put(handle, held)
+        assert on_event(handle, EVENT_QUIT_SELECTED) == DELIVERED
+        assert std.hot.try_box_drop<Session>(handle)
+    }
+}
+
+@target(os: "macos")
+test "unknown codes and freed sessions are rejected" {
+    provide { Bridge } {
+        let handle = std.hot.box_new(Session {})
+        assert on_event(handle, 99) == REJECTED
+        assert std.hot.try_box_drop<Session>(handle)
+        assert on_event(handle, EVENT_QUIT_SELECTED) == REJECTED
+    }
+}
