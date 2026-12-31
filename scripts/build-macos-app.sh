@@ -2,7 +2,9 @@
 # Copyright (C) 2026 Henrique Cícero
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Builds dist/Bloodshot.app with an ad-hoc signature, for local use only.
+# Builds dist/Bloodshot.app for local use only. It is signed with the certificate made by
+# create-signing-certificate.sh, or ad hoc without one: then macOS asks for permissions again after
+# every build.
 # A public release needs a Developer ID signature and notarization.
 set -eu
 cd "$(dirname "$0")/.."
@@ -21,6 +23,8 @@ plutil -insert CFBundleShortVersionString -string "$version" "$contents/Info.pli
 plutil -insert CFBundleVersion -string "$version" "$contents/Info.plist"
 cp LICENSE "$contents/Resources/LICENSE"
 
-codesign --force --sign - "$app"
+certificate=$(security find-certificate -c "Bloodshot Local Development" -Z 2>/dev/null | sed -n 's/^SHA-1 hash: //p')
+codesign --force --sign "${certificate:--}" "$app"
 codesign --verify --strict "$app"
-echo "built $app $version"
+if [ -n "$certificate" ]; then signature="the local certificate"; else signature="an ad-hoc signature"; fi
+echo "built $app $version with $signature"

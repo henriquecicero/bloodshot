@@ -304,7 +304,7 @@ Native API choices are proposals to validate in the stages of section 12.
 - **Checking the permission:** use `AXIsProcessTrusted`. On macOS 27.2.1, after the user granted access to the running app, `CGPreflightPostEventAccess` still answered no while `AXIsProcessTrusted` answered yes, and pointer moves worked without a restart. Granting and revoking it while the app runs both show in the menu without a restart.
 - **Where the permission is:** System Settings > Privacy & Security > Device Control and Data Access on macOS 27.2.1. Other versions call it Accessibility.
 - **Standard on a real system:** on macOS 27.2.1 with the packaged app and the 5-minute interval, the pointer moved after 300 s without input, at most 14 units, and stayed still while the user was active.
-- **Permission and builds:** an ad-hoc signature changes with every build, so macOS may ask again after each one.
+- **Permission and builds:** an ad-hoc signature changes with every build, so macOS asks again after each one. `scripts/create-signing-certificate.sh` creates a local certificate once, and the builds signed with it keep the same identity.
 - **Lock state:** the key that reports a locked screen, `CGSSessionScreenIsLocked`, is not a guaranteed public contract. Isolate it in the adapter:
 
 | Reading | State |
@@ -378,7 +378,7 @@ Two separate questions decide what works: the display server (X11 or Wayland) an
 - Binaries are never committed to the repository. Signing secrets stay out of it too.
 - App stores are not planned: their terms may conflict with the GPL.
 - The bundle identifier is `com.puzzlezle.bloodshot`. Do not change it after a release: macOS ties permissions to it.
-- `scripts/build-macos-app.sh` builds `dist/Bloodshot.app` with an ad-hoc signature, for local use only.
+- `scripts/build-macos-app.sh` builds `dist/Bloodshot.app` for local use only, signed with a local certificate or ad hoc.
 
 ### 10.3 Updates
 
