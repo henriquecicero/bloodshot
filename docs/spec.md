@@ -1,7 +1,7 @@
 # Bloodshot specification
 
 Version 2.0, 31 December 2026\
-Status: design. Only the project skeleton exists; no feature has been implemented yet.
+Status: stage G0 in progress on macOS. Most of what is described here has not been implemented yet.
 
 ## 1. Purpose and scope
 
@@ -367,7 +367,8 @@ Two separate questions decide what works: the display server (X11 or Wayland) an
 - Releases follow semantic versioning and are published from a tag, with checksums, next to the matching source.
 - Binaries are never committed to the repository. Signing secrets stay out of it too.
 - App stores are not planned: their terms may conflict with the GPL.
-- The bundle identifier must belong to a domain or account the project controls.
+- The bundle identifier is `com.puzzlezle.bloodshot`. Do not change it after a release: macOS ties permissions to it.
+- `scripts/build-macos-app.sh` builds `dist/Bloodshot.app` with an ad-hoc signature, for local use only.
 
 ### 10.3 Updates
 
@@ -479,9 +480,8 @@ These are goals, not measurements.
 1. Default CPU threshold: 20% is provisional.
 2. Settings file format.
 3. Settings window: Blood's `ui` package or native controls.
-4. Bundle identifier.
-5. Whether to pay for macOS notarization and Windows code signing.
-6. Linux distributions and desktop versions to test.
+4. Whether to pay for macOS notarization and Windows code signing.
+5. Linux distributions and desktop versions to test.
 
 ## 16. References
 
