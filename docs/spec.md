@@ -284,7 +284,7 @@ Native API choices are proposals to validate in the stages of section 12.
 |---|---|---|---|
 | Power request | IOKit assertion | Desktop portal or `org.freedesktop.ScreenSaver` | `SetThreadExecutionState` |
 | Pointer and click | CoreGraphics events | XTest on X11; remote desktop portal on Wayland | `SendInput` |
-| Idle time | `CGEventSourceSecondsSinceLastEventType` | XScreenSaver extension on X11; depends on the desktop on Wayland | `GetLastInputInfo` |
+| Idle time | `HIDIdleTime` of IOKit | XScreenSaver extension on X11; depends on the desktop on Wayland | `GetLastInputInfo` |
 | Tray | `NSStatusItem` | StatusNotifierItem over D-Bus | `Shell_NotifyIcon` |
 | Lock state | Session dictionary | logind `LockedHint` | Session notifications |
 | Battery | IOKit | UPower | `GetSystemPowerStatus` |
@@ -311,8 +311,10 @@ Native API choices are proposals to validate in the stages of section 12.
 
 A missing locked key means unlocked. Locking and unlocking the screen was tested on an Apple Silicon Mac running macOS 27.2.1: the reading changed to locked and back. Idle time kept counting while the screen was locked. The inactive state, with another user in front, has not been tested.
 
-- **Idle time:** `CGEventSourceSecondsSinceLastEventType` needs no permission. With the user active on macOS 27.2.1, it reported up to 1.8 s more idle time than the `HIDIdleTime` value of IOKit, sampled over 25 s. The user's return can therefore be noticed that much later. How each one reacts to synthetic input has not been tested yet.
-- **Checking the readings:** `blood run bloodshot.probe.main` prints idle time and lock state once a second for a minute.
+- **Idle time:** read the `HIDIdleTime` value of IOKit, which needs no permission. It is not a guaranteed public contract, so a missing value is reported as unknown. `CGEventSourceSecondsSinceLastEventType` is not used: with the user active on macOS 27.2.1, it reported up to 1.8 s more idle time, sampled over 25 s.
+- **Synthetic input:** on macOS 27.2.1, Bloodshot's own moves reset both `HIDIdleTime` and the CoreGraphics idle times, with every event source and tap tried (private, combined or HID source; HID or session tap; 3 moves each). One process resets `HIDIdleTime` at most once every 5 s, so a move that leaves it alone proves nothing.
+- **The 0.4 s window:** in 8 bursts of 35 moves, `HIDIdleTime` never showed an input later than 0.01 s after the start of the burst, so the window of section 5.1 holds. The CoreGraphics idle time went up to 0.47 s after it, in bursts that took about 0.5 s.
+- **Checking the readings:** `blood run bloodshot.probe.main` prints idle time and lock state once a second for a minute. `blood run bloodshot.pointer_probe.main` moves the pointer 5 units and back; the program that starts it needs the permission.
 - **Coordinates:** use CoreGraphics coordinates throughout and convert only when calling AppKit.
 - **App Nap:** hold an activity token only during a session.
 

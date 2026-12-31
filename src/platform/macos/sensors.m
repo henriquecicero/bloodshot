@@ -3,6 +3,7 @@
 
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
+#import <IOKit/IOKitLib.h>
 #include <stdint.h>
 
 #if !__has_feature(objc_arc)
@@ -20,7 +21,15 @@ static int32_t read_key(NSDictionary *session, NSString *key) {
 }
 
 double bloodshot_idle_seconds(void) {
-    return CGEventSourceSecondsSinceLastEventType(kCGEventSourceStateHIDSystemState, kCGAnyInputEventType);
+    @autoreleasepool {
+        io_service_t service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOHIDSystem"));
+        if (service == IO_OBJECT_NULL) return -1;
+        id value = CFBridgingRelease(
+            IORegistryEntryCreateCFProperty(service, CFSTR("HIDIdleTime"), kCFAllocatorDefault, 0));
+        IOObjectRelease(service);
+        if (![value isKindOfClass:[NSNumber class]]) return -1;
+        return (double)[value unsignedLongLongValue] / NSEC_PER_SEC;
+    }
 }
 
 int32_t bloodshot_session_read(int32_t *on_console, int32_t *locked) {

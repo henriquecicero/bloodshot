@@ -5,7 +5,8 @@ namespace bloodshot
 
 /// Native readings that need no permission. Implemented in `sensors.m`.
 extern service Sensors {
-    /// Seconds since the last keyboard or pointer event.
+    /// Seconds since the last input, or -1 if it can't be read. Bloodshot's own pointer moves reset it
+    /// too.
     fn idle_seconds() -> f64 = "bloodshot_idle_seconds"
     /// Reads two keys of the login session. Returns 0, or 1 if the session can't be read.
     fn read_session(mut on_console: i32, mut locked: i32) -> i32 = "bloodshot_session_read"

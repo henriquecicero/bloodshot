@@ -1,0 +1,35 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace bloodshot
+
+/// Pointer control. Implemented in `pointer.m`. Moving needs the user's permission; reading does not.
+extern service Pointer {
+    /// Whether macOS lets this app post events now. Never asks the user.
+    fn can_post() -> bool = "bloodshot_pointer_can_post"
+    /// Asks the user for permission. Call it only after explaining why.
+    fn request_access() -> bool = "bloodshot_pointer_request_access"
+    /// Returns 0 on success.
+    fn read_position(mut x: f64, mut y: f64) -> i32 = "bloodshot_pointer_read"
+    /// Posts one marked move event. Returns 0 if it was posted.
+    fn move_to(x: f64, y: f64) -> i32 = "bloodshot_pointer_move"
+}
+
+/// Global display coordinates, as CoreGraphics uses them: the origin is at the top left of the main
+/// display, and other displays may have negative coordinates.
+@derive(Copy, Eq, Show)
+pub struct Point { pub x: f64, pub y: f64 }
+
+pub fn pointer_position() -> Option<Point> needs { Pointer } {
+    let x = 0.0
+    let y = 0.0
+    if Pointer.read_position(mut x, mut y) == 0 { .Some(Point { x, y }) } else { .None }
+}
+
+/// Returns whether the event was posted. Without permission nothing is sent.
+pub fn move_pointer(to: Point) -> bool needs { Pointer } {
+    is_finite(to.x) && is_finite(to.y) && Pointer.can_post() && Pointer.move_to(to.x, to.y) == 0
+}
+
+// The difference is NaN for NaN and for both infinities.
+fn is_finite(n: f64) -> bool { n - n == 0.0 }

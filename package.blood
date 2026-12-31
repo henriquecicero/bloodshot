@@ -10,6 +10,10 @@ Package {
             "bloodshot_app_stop"
             "bloodshot_idle_seconds"
             "bloodshot_on_event"
+            "bloodshot_pointer_can_post"
+            "bloodshot_pointer_move"
+            "bloodshot_pointer_read"
+            "bloodshot_pointer_request_access"
             "bloodshot_power_acquire"
             "bloodshot_power_release"
             "bloodshot_session_read"
@@ -18,7 +22,11 @@ Package {
             "bloodshot_tray_update"
         ]
         macos: Link {
-            c_sources: ["src/platform/macos/bridge.m", "src/platform/macos/sensors.m"]
+            c_sources: [
+                "src/platform/macos/bridge.m"
+                "src/platform/macos/pointer.m"
+                "src/platform/macos/sensors.m"
+            ]
             c_flags: ["-std=c17", "-fobjc-arc", "-Wall", "-Wextra"]
             frameworks: ["AppKit", "CoreGraphics", "IOKit"]
         }

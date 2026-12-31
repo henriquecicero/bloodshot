@@ -1,0 +1,29 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+/// Moves the pointer 5 units and back, once, and prints what macOS reported. Sends nothing without
+/// permission, and never asks for it.
+namespace bloodshot.pointer_probe
+
+pub fn main() needs { std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+    provide { bloodshot.Pointer, bloodshot.Sensors } {
+        if !bloodshot.Pointer.can_post() {
+            std.sys.Stdio.write_out("no permission to move the pointer\n")?
+            return
+        }
+        let .Some(start) = bloodshot.pointer_position() else {
+            std.sys.Stdio.write_out("could not read the pointer position\n")?
+            return
+        }
+        report("start", true)?
+        report("moved", bloodshot.move_pointer(bloodshot.Point { x: start.x + 5.0, y: start.y }))?
+        report("back", bloodshot.move_pointer(start))?
+    }
+}
+
+fn report(label: str, posted: bool)
+    needs { bloodshot.Pointer, bloodshot.Sensors, std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+    std.sys.Clock.sleep(std.time.millis(200))
+    let place = bloodshot.pointer_position()
+    std.sys.Stdio.write_out("$label: ok $posted, at $place, idle ${bloodshot.idle_ms()}\n")?
+}

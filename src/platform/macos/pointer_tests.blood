@@ -1,0 +1,13 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace bloodshot
+
+// These never move the real pointer.
+
+test "only finite coordinates are accepted" {
+    assert is_finite(-1200.5)
+    assert !is_finite(0.0 / 0.0)
+    assert !is_finite(1.0 / 0.0)
+    assert !is_finite(-1.0 / 0.0)
+}
