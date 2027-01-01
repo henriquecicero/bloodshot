@@ -14,7 +14,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
-import android.graphics.PixelFormat;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
@@ -22,14 +21,9 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
-import android.provider.Settings;
-import android.util.Log;
-import android.view.View;
-import android.view.WindowManager;
 
 /** Runs while the app is on. Delivers events to the core and carries out its effects. */
 public final class KeepAwakeService extends Service {
-    private static final String TAG = "Bloodshot";
     private static final String TURN_OFF = "com.puzzlezle.bloodshot.TURN_OFF";
     private static final String CHANNEL = "status";
     private static final int NOTIFICATION = 1;
@@ -44,7 +38,7 @@ public final class KeepAwakeService extends Service {
         @Override public void onReceive(Context context, Intent intent) { send(Core.TIMER_FIRED, 0); }
     };
     private long session;
-    private View overlay;
+    private boolean holding;
     private String state = "off";
     private String status = "";
     private String left = "";
@@ -61,8 +55,6 @@ public final class KeepAwakeService extends Service {
 
     /** Called on the main thread after each change. Only the open app needs it. */
     static void setListener(Runnable changed) { listener = changed; }
-
-    static boolean isAllowed(Context context) { return Settings.canDrawOverlays(context); }
 
     static void turnOn(Context context) {
         context.startForegroundService(new Intent(context, KeepAwakeService.class));
@@ -81,7 +73,12 @@ public final class KeepAwakeService extends Service {
             if (isOn()) turnOff(); else stopSelf();
             return START_NOT_STICKY;
         }
-        if (isOn()) return START_NOT_STICKY;
+        if (isOn()) return START_STICKY;
+        // Started again by the system after the process was killed: App has put the timeout back.
+        if (intent == null) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         Options options = new Options(this);
         session = Core.start(options.pauseOnBattery());
         running = this;
@@ -94,7 +91,7 @@ public final class KeepAwakeService extends Service {
         registerReceiver(changes, filter);
         send(Core.STARTED, 0);
         if (options.quitMinutes() != 0) send(Core.QUIT_AFTER_SELECTED, options.quitMinutes());
-        return START_NOT_STICKY;
+        return START_STICKY;
     }
 
     @Override public void onDestroy() {
@@ -111,9 +108,8 @@ public final class KeepAwakeService extends Service {
 
     private void onTimer() {
         handler.postDelayed(timer, TIMER_MS);
-        // Without the permission, the system hides the overlay and says nothing.
-        boolean lost = overlay != null && !isAllowed(this);
-        if (lost) release();
+        // The permission can be removed at any time, and the user can choose another timeout.
+        boolean lost = holding && !hold();
         send(lost ? Core.POWER_FAILED : Core.TIMER_FIRED, 0);
     }
 
@@ -157,30 +153,14 @@ public final class KeepAwakeService extends Service {
         }
     }
 
-    /** An invisible window over the other apps keeps the screen on. Returns false if it was refused. */
     private boolean hold() {
-        if (overlay != null) return true;
-        WindowManager.LayoutParams params = new WindowManager.LayoutParams(1, 1,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
-                PixelFormat.TRANSLUCENT);
-        params.setTitle(TAG);
-        View view = new View(this);
-        try {
-            getSystemService(WindowManager.class).addView(view, params);
-        } catch (RuntimeException refused) {
-            Log.w(TAG, "the overlay was refused", refused);
-            return false;
-        }
-        overlay = view;
-        return true;
+        holding = ScreenTimeout.hold(this);
+        return holding;
     }
 
     private void release() {
-        if (overlay == null) return;
-        getSystemService(WindowManager.class).removeViewImmediate(overlay);
-        overlay = null;
+        holding = false;
+        ScreenTimeout.release(this);
     }
 
     private boolean isLocked() {

@@ -420,18 +420,27 @@ The Android app shares `src/core` and covers Zen only: a Quick Settings tile and
 
 ### 11.2 Behavior
 
-- **Keeping the screen on:** an invisible window of one pixel, over the other apps, holds the screen. It requires the permission to appear on top of other apps, which the user grants in the system settings.
+- **Keeping the screen on:** the app raises the screen timeout of the system to the longest value, about 24 days, and puts the previous value back when it pauses or turns off. It requires the permission to modify system settings, which the user grants in the system settings.
+- **Putting the timeout back:** the previous value is saved before the change. If the app is killed, it is put back as soon as the process starts again: by the system, after an update, after a restart of the device, or when the app or its tile is shown. Android can skip the notice of an update, as it did once on the Galaxy A36, and then the last case applies. A removed or force-stopped app cannot do it, so the timeout then stays long until the user changes it. The app says so.
+- **Timeout changed by the user while on:** the new value becomes the one to put back, and the screen stays on.
+- **Why not an invisible window:** the first version used one, over the other apps. Android hides such windows in the system settings and in apps that ask for it, and the screen turned off there.
 - **Why not a wake lock:** it needs no permission from the user, but Samsung's Android 13 marked it as abuse after 9 seconds and let the screen turn off.
 - **Lock screen:** the app always pauses while the device is locked or the screen is off. The power button works as usual.
-- **Permission removed while on:** the app reports the error and holds nothing.
+- **Permission removed while on:** the app reports the error. The timeout can only be put back once the permission returns.
 - **Notification:** Android requires one while the service runs. It shows the status and has a button to turn the app off.
 - **Restart:** the app stays off after a restart of the device, or if the system ends it.
 
 ### 11.3 Results
 
-Checked on 1 January 2027 on a Galaxy A12 (Android 12), a Galaxy Tab S7 (Android 13) and a Galaxy A36 (Android 17), with a screen timeout of 15 seconds: the screen stays on, both pauses, the tile, the start of timed quit, the removed permission, the power button and the button in the notification. The **Add to Quick Settings** button was checked on the A36 only. An earlier test app held the screen of the A12 for 5 minutes in the same way.
+Checked on 1 January 2027 on a Galaxy A12 (Android 12), a Galaxy Tab S7 (Android 13) and a Galaxy A36 (Android 17), with a screen timeout of 15 seconds:
 
-Not checked yet: resuming after the device is unlocked, Android 9 to 11, devices of other makers, hours of continuous use, the end of a timed quit on a device, a request to turn on from the lock screen, and the permission for a package installed from a file: recent versions of Android may block it until it is allowed in the app's system page. The tests installed the app with `adb`.
+- The screen stays on, also on the password screen of the system settings, where the invisible window failed.
+- The timeout returns after a pause on battery, after turning off, with the power button, after the app is killed, and once a removed permission is given back.
+- A timeout chosen while the app is on is the one that returns.
+
+Checked with the first version, before the change from the window to the timeout: the button in the notification, the start of timed quit, **Add to Quick Settings** on the A36, and resuming after an unlock on the Tab S7.
+
+Not checked yet: a restart of the device while on, Android 9 to 11, devices of other makers, hours of continuous use, the end of a timed quit on a device, a request to turn on from the lock screen, and the permission for a package installed from a file: recent versions of Android may block it until it is allowed in the app's system page. The tests installed the app with `adb`.
 
 ### 11.4 Distribution
 

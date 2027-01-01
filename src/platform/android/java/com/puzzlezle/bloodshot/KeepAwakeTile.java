@@ -35,7 +35,7 @@ public final class KeepAwakeTile extends TileService {
     @Override public void onClick() {
         if (KeepAwakeService.isOn()) {
             KeepAwakeService.turnOff();
-        } else if (KeepAwakeService.isAllowed(this)) {
+        } else if (ScreenTimeout.isAllowed(this)) {
             KeepAwakeService.turnOn(this);
         } else {
             unlockAndRun(this::openApp);

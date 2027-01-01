@@ -41,7 +41,7 @@ public final class MainActivity extends Activity {
         this.<Switch>findViewById(R.id.pause_on_battery).setOnCheckedChangeListener((view, checked) -> {
             if (checked != options.pauseOnBattery()) togglePauseOnBattery();
         });
-        findViewById(R.id.allow).setOnClickListener(view -> askForOverlay());
+        findViewById(R.id.allow).setOnClickListener(view -> askForPermission());
         findViewById(R.id.quit_after).setOnClickListener(view -> chooseQuitAfter());
         findViewById(R.id.source).setOnClickListener(view -> open(SOURCE));
         findViewById(R.id.releases).setOnClickListener(view -> open(SOURCE + "/releases"));
@@ -53,6 +53,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        // The permission may have come back after it was removed.
+        if (!KeepAwakeService.isActive()) ScreenTimeout.release(this);
         KeepAwakeService.setListener(this::show);
         show();
     }
@@ -63,7 +65,7 @@ public final class MainActivity extends Activity {
     }
 
     private void show() {
-        boolean allowed = KeepAwakeService.isAllowed(this);
+        boolean allowed = ScreenTimeout.isAllowed(this);
         boolean on = KeepAwakeService.isOn();
         String left = KeepAwakeService.timeLeft();
         String status = on ? KeepAwakeService.status() : getString(R.string.off);
@@ -78,11 +80,11 @@ public final class MainActivity extends Activity {
     private void toggle() {
         if (KeepAwakeService.isOn()) {
             KeepAwakeService.turnOff();
-        } else if (KeepAwakeService.isAllowed(this)) {
+        } else if (ScreenTimeout.isAllowed(this)) {
             askForNotifications();
             KeepAwakeService.turnOn(this);
         } else {
-            askForOverlay();
+            askForPermission();
         }
         // The switch shows what really happened, not the tap.
         show();
@@ -126,8 +128,8 @@ public final class MainActivity extends Activity {
         return 0;
     }
 
-    private void askForOverlay() {
-        startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+    private void askForPermission() {
+        startActivity(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + getPackageName())));
     }
 
     /** The app works without notifications, so the answer changes nothing. */

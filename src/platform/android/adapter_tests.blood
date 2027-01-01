@@ -48,7 +48,7 @@ test "timed quit shows the time left, then stops the app" {
     assert due == "ok\ntimer off\nrelease\nstop\n"
 }
 
-test "a refused overlay ends in the error state" {
+test "a refused permission ends in the error state" {
     let session = android_session(false)
     let now = android_snapshot(0, 0, false, 1)
     let _ = android_send(mut session, 1, 0, now)
