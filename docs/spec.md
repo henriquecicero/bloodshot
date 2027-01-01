@@ -431,7 +431,7 @@ The Android app shares `src/core` and covers Zen only: a Quick Settings tile and
 - **Low battery:** the app pauses at 15% or less while no charger is connected, unless the option is turned off. It is on by default, and resumes with the charger.
 - **Timed quit:** also offers 5 and 15 minutes, which the computer apps do not.
 - **Device turned off while on:** the app turns off first, and puts the timeout back.
-- **Widget:** one tap turns the app on or off. Without the permission, the tap opens the app.
+- **Widget:** one tap turns the app on or off. It is 48 dp high, like the Google search bar, because a row of the home screen can be more than twice as tall, and only its width can be changed. Recent Samsung home screens draw widgets smaller, so the app asks for more height there. Without the permission, the tap opens the app.
 - **Notification:** Android requires one while the service runs. It shows the status and has a button to turn the app off.
 - **Restart:** the app stays off after a restart of the device, or if the system ends it.
 

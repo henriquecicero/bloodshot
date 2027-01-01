@@ -1,32 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Copyright (C) 2026 Henrique Cícero -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@android:id/background"
+<!-- A row of the home screen can be much taller than the switch, which keeps its height. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/widget_on"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingStart="14dp"
-    android:paddingEnd="14dp">
-    <ImageView
-        android:layout_width="32dp"
-        android:layout_height="32dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/ic_eye"
-        android:tint="#fff"/>
+    android:layout_height="match_parent">
     <LinearLayout
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
-        android:layout_weight="1"
-        android:orientation="vertical">
-        <TextView style="@style/WidgetText" android:text="@string/app_name" android:textColor="#fff" android:textStyle="bold"/>
-        <TextView
-            android:id="@+id/summary"
-            style="@style/WidgetText"
-            android:text="@string/on"
-            android:textColor="#ddffffff"/>
+        android:id="@android:id/background"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_gravity="center"
+        android:background="@drawable/widget_on"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp">
+        <ImageView
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_eye"
+            android:tint="#fff"/>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView style="@style/WidgetText" android:text="@string/app_name" android:textColor="#fff" android:textStyle="bold"/>
+            <TextView
+                android:id="@+id/summary"
+                style="@style/WidgetText"
+                android:text="@string/on"
+                android:textColor="#ddffffff"/>
+        </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+</FrameLayout>
