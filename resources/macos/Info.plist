@@ -6,6 +6,8 @@
     <string>en</string>
     <key>CFBundleExecutable</key>
     <string>Bloodshot</string>
+    <key>CFBundleIconFile</key>
+    <string>Bloodshot</string>
     <key>CFBundleIdentifier</key>
     <string>com.puzzlezle.bloodshot</string>
     <key>CFBundleInfoDictionaryVersion</key>

@@ -23,6 +23,19 @@ plutil -insert CFBundleShortVersionString -string "$version" "$contents/Info.pli
 plutil -insert CFBundleVersion -string "$version" "$contents/Info.plist"
 cp LICENSE "$contents/Resources/LICENSE"
 
+# Without the sizes below 64 pixels: macOS puts a gray frame around those, but not when it makes them
+# itself from a larger one.
+iconset=$(mktemp -d)/Bloodshot.iconset
+trap 'rm -rf "$(dirname "$iconset")"' EXIT
+mkdir "$iconset"
+render() { sips -s format png -z "$1" "$1" resources/icon/app-icon.svg --out "$iconset/icon_$2.png" >/dev/null; }
+render 64 32x32@2x
+for size in 128 256 512; do
+    render "$size" "${size}x$size"
+    render $((size * 2)) "${size}x$size@2x"
+done
+iconutil --convert icns "$iconset" --output "$contents/Resources/Bloodshot.icns"
+
 certificate=$(security find-certificate -c "Bloodshot Local Development" -Z 2>/dev/null | sed -n 's/^SHA-1 hash: //p')
 codesign --force --sign "${certificate:--}" "$app"
 codesign --verify --strict "$app"
