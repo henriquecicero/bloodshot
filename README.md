@@ -28,7 +28,11 @@ Bloodshot keeps the display on during reading, presentations and long tasks. An 
 
 ## Install
 
-No release is available yet. Releases will be published on the [releases page](https://github.com/henriquecicero/bloodshot/releases). Until then, build the app from source.
+1. Download the zip file from the [latest release](https://github.com/henriquecicero/bloodshot/releases/latest) and open the file.
+2. Open the disk image and drag Bloodshot to Applications.
+3. Open Bloodshot from Applications. The eye in the menu bar opens the menu.
+
+The app is signed and notarized by Apple.
 
 ## Build from source
 
