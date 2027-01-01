@@ -48,10 +48,15 @@ image=$work/$name.dmg
 mkdir -p "$stage/.background"
 icon=dist/Bloodshot.app/Contents/Resources/Bloodshot.icns
 ditto dist/Bloodshot.app "$stage/Bloodshot.app"
+# The local build has the identifier of the development version.
+identifier=$(plutil -extract CFBundleIdentifier raw resources/macos/Info.plist)
+plutil -replace CFBundleIdentifier -string "$identifier" "$stage/Bloodshot.app/Contents/Info.plist"
 ln -s /Applications "$stage/Applications"
 cp "$icon" "$stage/.VolumeIcon.icns"
 codesign --force --options runtime --timestamp --sign "$identities" "$stage/Bloodshot.app"
 codesign --verify --strict "$stage/Bloodshot.app"
+codesign --display --verbose "$stage/Bloodshot.app" 2>&1 | grep -qxF "Identifier=$identifier" ||
+    fail "the app is not signed as $identifier"
 
 # The background of the window, for normal and Retina displays.
 sips -s format tiff -z 400 660 resources/macos/disk-image.svg --out "$work/1x.tiff" >/dev/null

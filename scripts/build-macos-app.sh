@@ -21,6 +21,8 @@ mkdir -p "$contents/MacOS" "$contents/Resources"
 
 blood build bloodshot.main -o "$contents/MacOS/Bloodshot"
 cp resources/macos/Info.plist "$contents/Info.plist"
+# An identifier of its own keeps its permissions and settings apart from those of an installed release.
+plutil -replace CFBundleIdentifier -string com.puzzlezle.bloodshot.dev "$contents/Info.plist"
 plutil -insert CFBundleShortVersionString -string "$version" "$contents/Info.plist"
 plutil -insert CFBundleVersion -string "$version" "$contents/Info.plist"
 cp LICENSE THIRD-PARTY-NOTICES.md "$contents/Resources/"
