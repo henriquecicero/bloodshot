@@ -1,7 +1,7 @@
 <div align="center">
   <img src="resources/icon/app-icon.svg" alt="Bloodshot icon" width="160">
   <h1>Bloodshot</h1>
-  <p>A macOS menu bar app that keeps your Mac awake.</p>
+  <p>A macOS menu bar app that keeps your Mac awake, written in <a href="https://blood-lang.org/">Blood</a>.</p>
 </div>
 
 Bloodshot keeps the display on while you read, present or wait for a long task. If you want, it also moves the pointer a little while you are away.
@@ -52,7 +52,7 @@ blood test
 blood lint
 ```
 
-The design is in the [specification](docs/spec.md), which also covers what is planned for Linux and Windows.
+The app is written in Blood, and the parts that talk to macOS are in Objective-C. The design is in the [specification](docs/spec.md), which also covers what is planned for Linux and Windows.
 
 ## License
 
