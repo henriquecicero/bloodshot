@@ -4,12 +4,12 @@
   <p>A macOS menu bar app that keeps the Mac awake, written in <a href="https://blood-lang.org/">Blood</a>.</p>
 </div>
 
-Bloodshot keeps the display on during reading, presentations and long tasks. An optional mode also moves the pointer slightly when the Mac is idle.
+Bloodshot keeps the display on during reading, presentations and long tasks. An optional mode also draws a small drop with the pointer when the Mac is idle.
 
 ## Features
 
 - **Zen:** keeps the display on. The pointer is never moved, and no permission is required.
-- **Standard:** also moves the pointer after a period without input, from 1 minute, and stops when input resumes.
+- **Standard:** also draws a small drop with the pointer after a period without input, from 1 minute, and stops when the pointer is moved.
 - **Lid closed:** keeps the Mac awake with the lid closed, even on battery.
 - **Pauses:** optional pauses while the screen is locked or the Mac is on battery.
 - **Quit After:** quits after a while, or at a date and time.

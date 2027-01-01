@@ -3,9 +3,12 @@
 
 namespace bloodshot
 
-/// Input this soon after a cycle starts is taken for the cycle's own moves. They take about half a second,
+/// Input this soon after a cycle starts is taken for the cycle's own moves. They take about 2.4 s,
 /// and the timer may run late.
-const OWN_INPUT_MS: u64 = 750
+const OWN_INPUT_MS: u64 = 2_900
+/// A pointer this far from the last move was moved by the user. Moves are shorter, and the system may be a
+/// few of them late.
+const OWN_POINTER_UNITS: f64 = 8.0
 
 /// From this charge down, the battery is low.
 const LOW_BATTERY_PERCENT: u64 = 15
@@ -102,6 +105,8 @@ pub struct Session {
     pub last_burst_ms: Option<u64> = .None
     /// The moves left in the current burst, last one first. Empty when no burst is running.
     pub burst: Vec<Point> = []
+    /// The last move sent in the current burst.
+    pub last_move: Option<Point> = .None
 }
 
 /// Applies one event and returns the effects to run once the session has been put back.
@@ -380,7 +385,8 @@ fn run_cycle(mut session: Session, now: Snapshot) -> Vec<Effect> {
     }
     let .Some(start) = session.origin else { return [] }
 
-    session.burst = plan_loop(start, now.displays)
+    session.burst = plan_drop(start, now.displays)
+    session.last_move = .None
     if session.burst.len() == 0 { return [] }
     session.user_away = true
     session.last_burst_ms = .Some(now.now_ms)
@@ -391,11 +397,26 @@ fn run_cycle(mut session: Session, now: Snapshot) -> Vec<Effect> {
 fn next_move(mut session: Session, now: Snapshot) -> Vec<Effect> {
     if session.burst.len() == 0 { return [] }
     if !can_send_input(session, now) { return cancel_burst(mut session) }
+    if user_took_pointer(session, now) {
+        session.user_away = false
+        return cancel_burst(mut session)
+    }
     let point = try { session.burst.pop()? } catch { std.NotFound { .. } => return [] }
     let effects: Vec<Effect> = []
-    if is_on_display(point, now.displays) { effects.push(.MovePointer { to: point }) }
+    if is_on_display(point, now.displays) {
+        effects.push(.MovePointer { to: point })
+        session.last_move = .Some(point)
+    }
     if session.burst.len() == 0 { effects.push(.StopBurstTimer) }
     effects
+}
+
+/// A burst is slow enough for the user to come back in the middle of it.
+fn user_took_pointer(session: Session, now: Snapshot) -> bool {
+    if session.last_move is .Some(expected) && now.pointer is .Some(pointer) {
+        return distance(pointer, expected) > OWN_POINTER_UNITS
+    }
+    false
 }
 
 fn can_send_input(session: Session, now: Snapshot) -> bool {

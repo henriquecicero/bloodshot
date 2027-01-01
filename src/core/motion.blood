@@ -3,36 +3,45 @@
 
 namespace bloodshot
 
-/// The pointer draws a small circle and comes back to where the user left it.
-pub const LOOP_MOVES: u64 = 24
-const LOOP_RADIUS: f64 = 6.0
+/// The pointer draws a drop, slowly enough to be seen, and comes back to where the user left it.
+pub const DROP_MOVES: u64 = 120
+const DROP_HEIGHT: f64 = 64.0
+const DROP_WIDTH: f64 = 44.0
 /// The outermost units of a display are left alone: the hot corners are there.
 const DISPLAY_BORDER: f64 = 2.0
 const PI: f64 = 3.141592653589793
 
-/// Plans one circle from `start` and back, last move first. Empty if `start` is not on a display.
-/// The circle lies towards the middle of the display, so that it also fits beside an edge.
-pub fn plan_loop(start: Point, displays: [Rect]) -> Vec<Point> {
+/// Plans one drop from `start` and back, last move first. Empty if `start` is not on a display.
+/// The drop hangs from `start`, or stands on it when there is no room below.
+/// Beside an edge, the part that does not fit is flattened.
+pub fn plan_drop(start: Point, displays: [Rect]) -> Vec<Point> {
     for display in displays {
         if !contains(display, start) { continue }
-        let towards_x = if start.x < display.x + display.width / 2.0 { 1.0 } else { -1.0 }
-        let towards_y = if start.y < display.y + display.height / 2.0 { 1.0 } else { -1.0 }
-        // From the start to the center, on the diagonal.
-        let arm_x = towards_x * LOOP_RADIUS * std.f64.cos(PI / 4.0)
-        let arm_y = towards_y * LOOP_RADIUS * std.f64.sin(PI / 4.0)
+        let area = inner_part(display)
+        let first_turn = if start.y + DROP_HEIGHT <= area.y + area.height { 0.0 } else { PI }
+        let first = drop_outline(first_turn)
         let moves: Vec<Point> = []
-        for i in 0..LOOP_MOVES {
-            let angle = 2.0 * PI * i.to_f64() / LOOP_MOVES.to_f64()
-            let (sin, cos) = (std.f64.sin(angle), std.f64.cos(angle))
-            let point = Point {
-                x: start.x + arm_x - (arm_x * cos - arm_y * sin),
-                y: start.y + arm_y - (arm_x * sin + arm_y * cos),
-            }
-            moves.push(keep_inside(point, inner_part(display)))
+        for i in 0..DROP_MOVES {
+            let outline = drop_outline(first_turn - 2.0 * PI * i.to_f64() / DROP_MOVES.to_f64())
+            moves.push(keep_inside(Point { x: start.x + outline.x - first.x, y: start.y + outline.y - first.y }, area))
         }
         return moves
     }
     []
+}
+
+/// A point of the outline, relative to the tip. The tip is at turn 0 and the bottom at half a turn.
+fn drop_outline(turn: f64) -> Point {
+    // The second sine only narrows the tip: its sign must not swap the two sides.
+    // 0.77 is the most that the product reaches.
+    Point {
+        x: DROP_WIDTH / 2.0 * std.f64.sin(turn) * std.f64.abs(std.f64.sin(turn / 2.0)) / 0.77,
+        y: DROP_HEIGHT * (1.0 - std.f64.cos(turn)) / 2.0,
+    }
+}
+
+pub fn distance(a: Point, b: Point) -> f64 {
+    std.f64.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y))
 }
 
 /// Whether the point is inside a display, away from its border.

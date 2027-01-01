@@ -36,8 +36,14 @@ fn no_lid() -> LidItem {
 /// Runs a whole burst and returns how many moves were sent.
 fn finish_burst(mut session: Session, now: Snapshot) -> u64 {
     let moves = 0u64
-    for _ in 0..LOOP_MOVES {
-        for effect in step(mut session, .BurstTimerFired, now) { if effect is .MovePointer { .. } { moves = moves + 1 } }
+    let pointer = now.pointer
+    for _ in 0..DROP_MOVES {
+        for effect in step(mut session, .BurstTimerFired, Snapshot { pointer, ..now.clone() }) {
+            if effect is .MovePointer { to } {
+                moves = moves + 1
+                pointer = .Some(to)
+            }
+        }
     }
     moves
 }
@@ -99,7 +105,7 @@ test "standard waits for a whole idle interval, then runs one burst" {
     let _ = step(mut session, .TimerFired, ready(60_000, 9_999))
     assert session.burst.len() == 0
     assert step(mut session, .TimerFired, ready(60_001, 10_000))[0] == .StartBurstTimer
-    assert finish_burst(mut session, ready(60_100, 0)) == LOOP_MOVES
+    assert finish_burst(mut session, ready(60_100, 0)) == DROP_MOVES
     assert session.burst.len() == 0
     assert step(mut session, .BurstTimerFired, ready(60_500, 0)) == []
 }
@@ -115,13 +121,13 @@ test "its own input doesn't end the cycles" {
     let session = active(.Standard)
     let _ = step(mut session, .TimerFired, ready(60_000, 60_000))
     let _ = finish_burst(mut session, ready(60_100, 0))
-    // The burst reset the idle time 480 ms after it started.
-    let _ = step(mut session, .TimerFired, ready(61_000, 520))
+    // The burst reset the idle time 2.4 s after it started.
+    let _ = step(mut session, .TimerFired, ready(63_000, 600))
     assert session.user_away
-    let _ = step(mut session, .TimerFired, ready(69_999, 9_519))
+    let _ = step(mut session, .TimerFired, ready(69_999, 7_599))
     assert session.burst.len() == 0
-    let _ = step(mut session, .TimerFired, ready(70_000, 9_520))
-    assert session.burst.len() == LOOP_MOVES
+    let _ = step(mut session, .TimerFired, ready(70_000, 7_600))
+    assert session.burst.len() == DROP_MOVES
 }
 
 test "bursts stay around the place where the user left the pointer" {
@@ -132,7 +138,7 @@ test "bursts stay around the place where the user left the pointer" {
     let moved = Snapshot { pointer: .Some(Point { x: 710.0, y: 410.0 }), ..ready(70_000, 9_900) }
     let _ = step(mut session, .TimerFired, moved)
     assert session.origin == .Some(left)
-    assert session.burst == plan_loop(left, [DISPLAY])
+    assert session.burst == plan_drop(left, [DISPLAY])
 }
 
 test "when the user returns, a whole idle interval is needed again" {
@@ -144,7 +150,7 @@ test "when the user returns, a whole idle interval is needed again" {
     let _ = step(mut session, .TimerFired, ready(71_000, 6_100))
     assert session.burst.len() == 0
     let _ = step(mut session, .TimerFired, ready(75_000, 10_100))
-    assert session.burst.len() == LOOP_MOVES
+    assert session.burst.len() == DROP_MOVES
 }
 
 test "a late timer runs one cycle, and switching off and on runs none early" {
@@ -196,6 +202,19 @@ test "a burst is cancelled when something changes during it" {
     }
 }
 
+test "a burst stops when the user takes the pointer, and a whole idle interval is needed again" {
+    let session = active(.Standard)
+    let _ = step(mut session, .TimerFired, ready(60_000, 60_000))
+    let _ = step(mut session, .BurstTimerFired, ready(60_020, 0))
+    let taken = Snapshot { pointer: .Some(Point { x: 720.0, y: 400.0 }), ..ready(60_040, 0) }
+    assert step(mut session, .BurstTimerFired, taken) == [.StopBurstTimer]
+    assert !session.user_away
+    let _ = step(mut session, .TimerFired, ready(70_030, 9_990))
+    assert session.burst.len() == 0
+    let _ = step(mut session, .TimerFired, ready(70_040, 10_000))
+    assert session.burst.len() == DROP_MOVES
+}
+
 test "a display removed during a burst gets no moves" {
     let session = active(.Standard)
     let _ = step(mut session, .TimerFired, ready(60_000, 60_000))
@@ -211,7 +230,7 @@ test "standard explains the permission once and keeps the display on without it"
         == [.SaveSettings { settings: session.settings }, tray(session, .Awake, waiting), .ExplainPermission]
     assert step(mut session, .TimerFired, unlocked(0)) == [tray(session, .Awake, waiting)]
     let _ = step(mut session, .TimerFired, ready(60_000, 60_000))
-    assert session.burst.len() == LOOP_MOVES
+    assert session.burst.len() == DROP_MOVES
 }
 
 test "declining the permission goes back to zen" {
@@ -249,7 +268,7 @@ test "a shorter interval applies right away" {
     let _ = step(mut session, .TimerFired, ready(2_069_000, 59_000))
     assert session.burst.len() == 0
     let _ = step(mut session, .TimerFired, ready(2_070_000, 60_000))
-    assert session.burst.len() == LOOP_MOVES
+    assert session.burst.len() == DROP_MOVES
 }
 
 test "an invalid interval changes nothing" {
@@ -353,7 +372,7 @@ test "a pause cancels a burst, and resuming causes no early one" {
     let _ = step(mut session, .TimerFired, ready(69_000, 20_000))
     assert session.state is .Active { .. } && session.burst.len() == 0
     let _ = step(mut session, .TimerFired, ready(70_000, 21_000))
-    assert session.burst.len() == LOOP_MOVES
+    assert session.burst.len() == DROP_MOVES
 }
 
 test "without the lock pause, the display stays on but nothing is sent" {
