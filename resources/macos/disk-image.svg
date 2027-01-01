@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 400" width="660" height="400">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf7f5"/><stop offset="1" stop-color="#ead9d5"/></linearGradient></defs>
+<rect width="660" height="400" fill="url(#bg)"/>
+<text x="330" y="62" font-family="Helvetica Neue, Helvetica" font-size="24" font-weight="bold" fill="#1d1f26" text-anchor="middle">Drag Bloodshot to Applications</text>
+<path d="M302 200 H356 M342 186 L357 200 L342 214" fill="none" stroke="#b3121a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

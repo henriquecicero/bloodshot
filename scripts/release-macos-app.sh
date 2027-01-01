@@ -39,10 +39,13 @@ rm -f "$package" "$package.sha256"
 
 # A copy, so that dist/Bloodshot.app keeps the local signature and its permissions.
 work=$(mktemp -d)
-trap 'hdiutil detach -quiet "$work/disk" 2>/dev/null || true; rm -rf "$work"' EXIT
+volume="Bloodshot $version"
+disk=/Volumes/$volume
+[ ! -e "$disk" ] || fail "eject \"$volume\" first"
+trap 'hdiutil detach -quiet "$disk" 2>/dev/null || true; rm -rf "$work"' EXIT
 stage=$work/stage
 image=$work/$name.dmg
-mkdir "$stage" "$work/disk"
+mkdir -p "$stage/.background"
 icon=dist/Bloodshot.app/Contents/Resources/Bloodshot.icns
 ditto dist/Bloodshot.app "$stage/Bloodshot.app"
 ln -s /Applications "$stage/Applications"
@@ -50,11 +53,21 @@ cp "$icon" "$stage/.VolumeIcon.icns"
 codesign --force --options runtime --timestamp --sign "$identities" "$stage/Bloodshot.app"
 codesign --verify --strict "$stage/Bloodshot.app"
 
-# The disk shows its icon only with the "has a custom icon" flag, which has to be set while mounted.
-hdiutil create -quiet -volname "Bloodshot $version" -srcfolder "$stage" -fs HFS+ -format UDRW "$work/disk.dmg"
-hdiutil attach -quiet -nobrowse -mountpoint "$work/disk" "$work/disk.dmg"
-xattr -wx com.apple.FinderInfo 0000000000000000040000000000000000000000000000000000000000000000 "$work/disk"
-hdiutil detach -quiet "$work/disk"
+# The background of the window, for normal and Retina displays.
+sips -s format tiff -z 400 660 resources/macos/disk-image.svg --out "$work/1x.tiff" >/dev/null
+sips -s format tiff -z 800 1320 resources/macos/disk-image.svg --out "$work/2x.tiff" >/dev/null
+sips -s dpiWidth 144 -s dpiHeight 144 "$work/2x.tiff" >/dev/null
+tiffutil -cathidpicheck "$work/1x.tiff" "$work/2x.tiff" -out "$stage/.background/background.tiff" >/dev/null 2>&1
+
+# The disk shows its icon only with the "has a custom icon" flag. The flag and the window have to be set
+# while it is mounted. The window opens for a moment, and macOS may ask for permission to control Finder.
+hdiutil create -quiet -volname "$volume" -srcfolder "$stage" -fs HFS+ -format UDRW "$work/disk.dmg"
+hdiutil attach -quiet -noautoopen "$work/disk.dmg"
+xattr -wx com.apple.FinderInfo 0000000000000000040000000000000000000000000000000000000000000000 "$disk"
+osascript scripts/disk-image-layout.applescript "$volume"
+[ -s "$disk/.DS_Store" ] || fail "Finder did not save the window"
+sync
+hdiutil detach -quiet "$disk"
 hdiutil convert -quiet "$work/disk.dmg" -format UDZO -o "$image"
 codesign --timestamp --sign "$identities" "$image"
 codesign --verify --strict "$image"
