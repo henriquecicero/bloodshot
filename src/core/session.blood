@@ -25,6 +25,7 @@ pub enum Event {
     LidFailed
     ChargeLimitSelected
     AboutSelected
+    HelpSelected
     /// 0 turns timed quit off.
     QuitAfterSelected { minutes: u64 }
     QuitDateRequested
@@ -56,6 +57,7 @@ pub enum Effect {
     /// Show the system's own charge limit. Bloodshot never changes it.
     OpenBatterySettings
     ShowAbout
+    OpenHelp
     /// Ask for the date and time to quit.
     AskQuitDate
     SaveSettings { settings: Settings }
@@ -153,6 +155,7 @@ pub fn step(mut session: Session, event: Event, now: Snapshot) -> Vec<Effect> {
         .LidFailed => finish_lid(mut session, .Failed, now)
         .ChargeLimitSelected => [.OpenBatterySettings]
         .AboutSelected => [.ShowAbout]
+        .HelpSelected => [.OpenHelp]
         .QuitAfterSelected { minutes } => {
             let chosen = quit_after(minutes, now)
             if minutes != 0 && chosen == .None { return [] }

@@ -22,6 +22,7 @@ cp resources/macos/Info.plist "$contents/Info.plist"
 plutil -insert CFBundleShortVersionString -string "$version" "$contents/Info.plist"
 plutil -insert CFBundleVersion -string "$version" "$contents/Info.plist"
 cp LICENSE "$contents/Resources/LICENSE"
+cp resources/help/help.html resources/icon/app-icon.svg "$contents/Resources/"
 
 # Without the sizes below 64 pixels: macOS puts a gray frame around those, but not when it makes them
 # itself from a larger one.

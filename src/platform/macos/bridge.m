@@ -31,6 +31,7 @@ enum {
     EVENT_QUIT_DATE_REQUESTED = 19,
     EVENT_QUIT_DATE_CHOSEN = 20,
     EVENT_ABOUT_SELECTED = 21,
+    EVENT_HELP_SELECTED = 22,
 };
 enum { QUIT_AT_DATE = -1 };
 enum { DELIVERED = 0, BUSY = 1, REJECTED = 2 };
@@ -153,6 +154,11 @@ void bloodshot_deliver_event(int32_t code) {
     deliver_event(EVENT_ABOUT_SELECTED);
 }
 
+- (void)helpSelected:(id)sender {
+    (void)sender;
+    deliver_event(EVENT_HELP_SELECTED);
+}
+
 - (void)quitAfterSelected:(NSMenuItem *)sender {
     if (sender.tag == QUIT_AT_DATE) {
         deliver_event(EVENT_QUIT_DATE_REQUESTED);
@@ -200,7 +206,7 @@ void bloodshot_quit_choice_add(int64_t choice, const uint8_t *title, size_t titl
 int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *toggle, const char *zen,
                           const char *standard, const char *pause_locked, const char *pause_battery,
                           const char *charge_limit, bool charge_limit_available, const char *about,
-                          const char *quit) {
+                          const char *help, const char *quit) {
     @autoreleasepool {
         NSApplication *app = [NSApplication sharedApplication];
         [app setActivationPolicy:NSApplicationActivationPolicyAccessory];
@@ -247,6 +253,8 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
                                                  action:@selector(aboutSelected:)
                                           keyEquivalent:@""];
         about_item.target = target;
+        NSMenuItem *help_item = [menu addItemWithTitle:text(help) action:@selector(helpSelected:) keyEquivalent:@""];
+        help_item.target = target;
         quit_after_item = [menu addItemWithTitle:@"" action:nil keyEquivalent:@""];
         quit_after_item.submenu = quit_after_menu;
         for (NSMenuItem *choice in quit_after_menu.itemArray) choice.target = target;
@@ -277,6 +285,7 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
         pause_battery_item.target = nil;
         charge_limit_item.target = nil;
         about_item.target = nil;
+        help_item.target = nil;
         for (NSMenuItem *choice in quit_after_menu.itemArray) choice.target = nil;
         quit_item.target = nil;
         [bar removeStatusItem:item];
@@ -453,6 +462,12 @@ void bloodshot_about_show(const char *credits) {
         NSAboutPanelOptionCredits : styled,
         NSAboutPanelOptionVersion : @"",
     }];
+}
+
+void bloodshot_help_open(void) {
+    if (current_session == 0) return;
+    NSURL *page = [[NSBundle mainBundle] URLForResource:@"help" withExtension:@"html"];
+    if (page == nil || ![[NSWorkspace sharedWorkspace] openURL:page]) NSLog(@"Bloodshot: could not open the help");
 }
 
 void bloodshot_battery_settings_open(void) {

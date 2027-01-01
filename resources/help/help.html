@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<!-- Copyright (C) 2026 Henrique Cícero. SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bloodshot Help</title>
+<link rel="icon" href="app-icon.svg">
+<style>
+:root { color-scheme: light dark; --text: #1d1f26; --muted: #5b5f6b; --back: #fff; --line: #dcdde2; --accent: #b3121a; }
+@media (prefers-color-scheme: dark) {
+  :root { --text: #eceef2; --muted: #a5a9b5; --back: #1b1c21; --line: #383b45; --accent: #ff7a73; }
+}
+body { margin: 0; font: 1rem/1.6 -apple-system, sans-serif; color: var(--text); background: var(--back); text-align: justify; }
+.page { display: grid; grid-template-columns: 16rem minmax(0, 42rem); justify-content: center; gap: 3rem; padding: 0 1.25rem; }
+.side { position: sticky; top: 0; align-self: start; box-sizing: border-box; max-height: 100vh; overflow-y: auto; padding: 2rem 0 2rem .6rem; }
+.side img { display: block; width: 6.5rem; height: 6.5rem; margin-left: -.6rem; }
+.side p { margin: .35rem 0 1.5rem; color: var(--muted); font-size: .95rem; line-height: 1.45; }
+main { padding: 2.25rem 0 4rem; }
+main h2:first-child { margin-top: 0; padding-top: 0; border: 0; }
+h1 { margin: .25rem 0 0; font-size: 1.75rem; line-height: 1.15; }
+@media (max-width: 52rem) { .page { display: block; } .side { position: static; max-height: none; padding: 2rem 0 0; } }
+h2 { margin: 2.5rem 0 .5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: 1.3rem; line-height: 1.3; }
+a { color: var(--accent); }
+nav h2 { margin: 0 0 .5rem; padding: 0; border: 0; font-size: 1rem; }
+nav ul { margin: 0; padding: 0; list-style: none; }
+nav li { padding: .15rem 0; }
+nav a { text-decoration: none; }
+nav a:hover, nav a:focus { text-decoration: underline; }
+.side nav { font-size: .95rem; }
+.note { padding-left: 1rem; border-left: 3px solid var(--accent); }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .5rem .75rem .5rem 0; border-bottom: 1px solid var(--line); text-align: justify; vertical-align: top; }
+</style>
+</head>
+<body>
+<div class="page">
+<header class="side">
+<img src="app-icon.svg" alt="">
+<h1>Bloodshot</h1>
+<p>Keeps your Mac awake from the menu bar. Click the eye to open its menu.</p>
+<nav aria-labelledby="contents">
+<h2 id="contents">Contents</h2>
+<ul>
+<li><a href="#icon">What the menu bar icon means</a></li>
+<li><a href="#modes">Zen and Standard</a></li>
+<li><a href="#chat">Staying available in Teams and other chat apps</a></li>
+<li><a href="#pauses">Pauses</a></li>
+<li><a href="#lid">Keeping the Mac awake with the lid closed</a></li>
+<li><a href="#quit">Quitting at a chosen time</a></li>
+<li><a href="#battery">Battery charge limit</a></li>
+<li><a href="#problems">If something doesn't work</a></li>
+<li><a href="#privacy">Privacy</a></li>
+</ul>
+</nav>
+</header>
+
+<main>
+<h2 id="icon">What the menu bar icon means</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Icon</th><th scope="col">Meaning</th></tr></thead>
+<tbody>
+<tr><td>Open eye</td><td>The display stays on.</td></tr>
+<tr><td>Half-closed eye</td><td>Paused. The first line of the menu says why.</td></tr>
+<tr><td>Crossed-out eye</td><td><b>Keep Awake</b> is off, or the display could not be kept on.</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="modes">Zen and Standard</h2>
+<p>Both modes keep the display on all the time, whether or not you use the Mac. You can read for hours without touching anything.</p>
+<ul>
+<li><b>Zen</b> does only that. It never moves the pointer and needs no permission.</li>
+<li><b>Standard</b> also moves the pointer a little when you have been away for the chosen <b>Interval</b>, and again after each interval. It stops when you come back.</li>
+</ul>
+<p>Standard needs your permission to move the pointer. macOS asks for it in System Settings &gt; Privacy &amp; Security &gt; Device Control and Data Access, which some versions call Accessibility. Until you allow it, Standard only keeps the display on.</p>
+
+<h2 id="chat">Staying available in Teams and other chat apps</h2>
+<p>Many chat apps show you as away after a few minutes without input. Zen doesn't change that, because it sends no input. For the best chance of staying available:</p>
+<ul>
+<li>Choose <b>Standard</b> with an interval of 1 or 2 minutes.</li>
+<li>Leave the screen unlocked. Bloodshot never moves the pointer on a locked screen.</li>
+<li>With the lid closed, use an external display. Without a display there is nowhere to move the pointer.</li>
+</ul>
+<p>Each app decides for itself when you are away, so this can't be guaranteed.</p>
+
+<h2 id="pauses">Pauses</h2>
+<p>While Bloodshot is paused, the display can turn off as usual and the pointer doesn't move.</p>
+<ul>
+<li><b>Pause When the Screen Is Locked</b> also pauses while another user is in front.</li>
+<li><b>Pause on Battery Power</b> pauses while the Mac is unplugged. It has no effect while <b>Keep Awake with the Lid Closed</b> is on.</li>
+</ul>
+
+<h2 id="lid">Keeping the Mac awake with the lid closed</h2>
+<p><b>Keep Awake with the Lid Closed</b> turns off sleep for the whole Mac, even on battery. macOS asks for an administrator's password when you turn it on. Turning it off needs none.</p>
+<p class="note"><b>Quitting Bloodshot leaves this option on.</b> A closed Mac that stays awake can get hot in a bag and run out of battery, so turn the option off before you put the Mac away.</p>
+<p>It ends when you turn it off, turn <b>Keep Awake</b> off, or when <b>Quit After</b> ends the app. If sleep was turned off outside Bloodshot, the option shows as on, and turning it off asks for the password.</p>
+
+<h2 id="quit">Quitting at a chosen time</h2>
+<p><b>Quit After</b> ends Bloodshot after the time you choose, or at a date and time up to 30 days ahead. Then the Mac can sleep again, even if it was kept awake with the lid closed.</p>
+<ul>
+<li>Pauses and sleep don't stop the countdown.</li>
+<li>Choosing a time again starts over.</li>
+<li>Turning <b>Keep Awake</b> off or quitting cancels it.</li>
+</ul>
+
+<h2 id="battery">Battery charge limit</h2>
+<p><b>Battery Charge Limit…</b> opens the Battery settings of macOS, where you can set a limit from 80 to 100% with the info button next to Charging. It needs macOS 26.4 or later and a Mac with a battery. Bloodshot never changes the limit itself.</p>
+
+<h2 id="problems">If something doesn't work</h2>
+<ul>
+<li><b>The menu says "Paused".</b> The same line gives the reason. Turn off the matching pause if you don't want it.</li>
+<li><b>The pointer doesn't move.</b> Check that the mode is Standard, that the permission is on, and that you have been away for the whole interval.</li>
+<li><b>The menu says "Could not keep the display on".</b> Turn <b>Keep Awake</b> off and on to try again.</li>
+<li><b>The Mac doesn't sleep after quitting.</b> Open Bloodshot and check whether <b>Keep Awake with the Lid Closed</b> is on.</li>
+</ul>
+
+<h2 id="privacy">Privacy</h2>
+<p>Everything runs on your Mac. Bloodshot has no account, sends no data and never reads what you type. It only checks how long ago the last input was.</p>
+</main>
+</div>
+</body>
+</html>

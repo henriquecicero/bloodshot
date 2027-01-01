@@ -16,6 +16,7 @@ Package {
             "bloodshot_charge_limit_supported"
             "bloodshot_continuous_ms"
             "bloodshot_displays_read"
+            "bloodshot_help_open"
             "bloodshot_idle_seconds"
             "bloodshot_interval_add"
             "bloodshot_lid_allow_sleep"
