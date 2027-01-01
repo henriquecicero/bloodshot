@@ -1,6 +1,6 @@
 Package {
     name: "bloodshot"
-    version: "0.1.0"
+    version: "0.2.0"
     entry: "bloodshot.main"
     src: "src"
     toolchain: "0.0.28"
