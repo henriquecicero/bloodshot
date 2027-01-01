@@ -5,7 +5,7 @@
 # Builds dist/Bloodshot.app for local use only. It is signed with the certificate made by
 # create-signing-certificate.sh, or ad hoc without one: then macOS asks for permissions again after
 # every build.
-# A public release needs a Developer ID signature and notarization.
+# For a public release, see release-macos-app.sh.
 set -eu
 cd "$(dirname "$0")/.."
 

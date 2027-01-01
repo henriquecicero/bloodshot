@@ -390,6 +390,7 @@ Two separate questions decide what works: the display server (X11 or Wayland) an
 - App stores are not planned: their terms may conflict with the GPL.
 - The bundle identifier is `com.puzzlezle.bloodshot`. Do not change it after a release: macOS ties permissions to it.
 - `scripts/build-macos-app.sh` builds `dist/Bloodshot.app` for local use only, signed with a local certificate or ad hoc.
+- `scripts/release-macos-app.sh` builds the signed disk image and its checksum. With `--notarize` it also sends the image to Apple, and only from a clean working tree. It publishes nothing.
 
 ### 10.3 Updates
 
