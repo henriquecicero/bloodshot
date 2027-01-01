@@ -143,7 +143,7 @@ Stage G0 must prove this design, including whether the session type meets the re
 | `enabled` | Main switch | true |
 | `interval_seconds` | 5 to 86,400 | 300 |
 | `mode` | `Standard`, `Zen` or `Click` | `Zen` on the first run, then the last one chosen |
-| `distance_scale` | Finite number, 0 to 20 | 2 |
+| `distance_scale` | Finite number, 0 to 20. Fixed at the default until G3 | 2 |
 | `show_overlay` | Boolean | true, once available |
 | `conditions` | CPU, disk, apps, media | All off; CPU threshold 20% |
 | `pause_when_locked` | Boolean | true |
@@ -426,7 +426,7 @@ Nothing is built for Android now. The preparation is limited to the rules in sec
 | R1: macOS release | Signed package, help, credits | Section 13 passes on macOS |
 | R2: Linux release | MVP on X11 and Wayland | Section 13 passes on GNOME and KDE |
 | R3: Windows release | MVP on Windows | Section 13 passes on Windows 10 and 11 |
-| G3: full features | Click, all conditions, front app, overlay, start at login, settings window | Each feature is tested, or marked unavailable, per system |
+| G3: full features | Click, all conditions, front app, overlay, start at login, settings window, pointer distance | Each feature is tested, or marked unavailable, per system |
 | Later | Android | Decided after R3 |
 
 G0 checks, per system:
