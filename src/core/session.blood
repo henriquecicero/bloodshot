@@ -3,10 +3,10 @@
 
 namespace bloodshot
 
-pub const DEFAULT_DISTANCE_SCALE: f64 = 2.0
+/// Input this soon after a cycle starts is taken for the cycle's own moves. They take about half a second,
+/// and the timer may run late.
+const OWN_INPUT_MS: u64 = 750
 
-/// Input this soon after a cycle starts is taken for the cycle's own moves.
-const OWN_INPUT_MS: u64 = 400
 /// From this charge down, the battery is low.
 const LOW_BATTERY_PERCENT: u64 = 15
 
@@ -101,7 +101,7 @@ pub struct Session {
     /// cause early bursts.
     pub last_burst_ms: Option<u64> = .None
     /// The moves left in the current burst, last one first. Empty when no burst is running.
-    pub burst: Vec<Option<Point>> = []
+    pub burst: Vec<Point> = []
 }
 
 /// Applies one event and returns the effects to run once the session has been put back.
@@ -380,7 +380,8 @@ fn run_cycle(mut session: Session, now: Snapshot) -> Vec<Effect> {
     }
     let .Some(start) = session.origin else { return [] }
 
-    session.burst = plan_burst(start, now.displays, DEFAULT_DISTANCE_SCALE, now.seed)
+    session.burst = plan_loop(start, now.displays)
+    if session.burst.len() == 0 { return [] }
     session.user_away = true
     session.last_burst_ms = .Some(now.now_ms)
     [.StartBurstTimer]
@@ -390,10 +391,9 @@ fn run_cycle(mut session: Session, now: Snapshot) -> Vec<Effect> {
 fn next_move(mut session: Session, now: Snapshot) -> Vec<Effect> {
     if session.burst.len() == 0 { return [] }
     if !can_send_input(session, now) { return cancel_burst(mut session) }
+    let point = try { session.burst.pop()? } catch { std.NotFound { .. } => return [] }
     let effects: Vec<Effect> = []
-    if (session.burst.pop() ?? .None) is .Some(point) {
-        if is_on_display(point, now.displays) { effects.push(.MovePointer { to: point }) }
-    }
+    if is_on_display(point, now.displays) { effects.push(.MovePointer { to: point }) }
     if session.burst.len() == 0 { effects.push(.StopBurstTimer) }
     effects
 }

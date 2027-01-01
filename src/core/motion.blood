@@ -3,41 +3,60 @@
 
 namespace bloodshot
 
-pub const BURST_MOVES: u64 = 35
-const EDGE_MARGIN: f64 = 3.0
-const MAX_ATTEMPTS: u64 = 100
+/// The pointer draws a small circle and comes back to where the user left it.
+pub const LOOP_MOVES: u64 = 24
+const LOOP_RADIUS: f64 = 6.0
+/// The outermost units of a display are left alone: the hot corners are there.
+const DISPLAY_BORDER: f64 = 2.0
+const PI: f64 = 3.141592653589793
 
-/// Plans one burst around `start`, the user's last position. A move without a valid point is `.None`.
-pub fn plan_burst(start: Point, displays: [Rect], distance_scale: f64, seed: u64) -> Vec<Option<Point>> {
-    let random = std.rand.seeded(seed)
-    let drift = max_drift(distance_scale)
-    let moves: Vec<Option<Point>> = []
-    for _ in 0..BURST_MOVES { moves.push(pick_point(start, displays, drift, mut random)) }
-    moves
-}
-
-/// The farthest a burst goes from its start on each axis.
-fn max_drift(distance_scale: f64) -> i64 {
-    std.num.clamp((distance_scale * distance_scale + 10.0).to_i64(), 10, 410)
-}
-
-fn pick_point(start: Point, displays: [Rect], drift: i64, mut random: std.rand.Rng) -> Option<Point> {
-    for _ in 0..MAX_ATTEMPTS {
-        let dx = random.below((drift * 2 + 1).to_u64()).to_i64() - drift
-        let dy = random.below((drift * 2 + 1).to_u64()).to_i64() - drift
-        let point = Point { x: start.x + dx.to_f64(), y: start.y + dy.to_f64() }
-        if point != start && is_on_display(point, displays) { return .Some(point) }
-    }
-    .None
-}
-
-/// Whether the point is inside a display, away from its edges.
-pub fn is_on_display(point: Point, displays: [Rect]) -> bool {
+/// Plans one circle from `start` and back, last move first. Empty if `start` is not on a display.
+/// The circle lies towards the middle of the display, so that it also fits beside an edge.
+pub fn plan_loop(start: Point, displays: [Rect]) -> Vec<Point> {
     for display in displays {
-        if point.x >= display.x + EDGE_MARGIN && point.x <= display.x + display.width - EDGE_MARGIN
-            && point.y >= display.y + EDGE_MARGIN && point.y <= display.y + display.height - EDGE_MARGIN {
-            return true
+        if !contains(display, start) { continue }
+        let towards_x = if start.x < display.x + display.width / 2.0 { 1.0 } else { -1.0 }
+        let towards_y = if start.y < display.y + display.height / 2.0 { 1.0 } else { -1.0 }
+        // From the start to the center, on the diagonal.
+        let arm_x = towards_x * LOOP_RADIUS * std.f64.cos(PI / 4.0)
+        let arm_y = towards_y * LOOP_RADIUS * std.f64.sin(PI / 4.0)
+        let moves: Vec<Point> = []
+        for i in 0..LOOP_MOVES {
+            let angle = 2.0 * PI * i.to_f64() / LOOP_MOVES.to_f64()
+            let (sin, cos) = (std.f64.sin(angle), std.f64.cos(angle))
+            let point = Point {
+                x: start.x + arm_x - (arm_x * cos - arm_y * sin),
+                y: start.y + arm_y - (arm_x * sin + arm_y * cos),
+            }
+            moves.push(keep_inside(point, inner_part(display)))
         }
+        return moves
     }
+    []
+}
+
+/// Whether the point is inside a display, away from its border.
+pub fn is_on_display(point: Point, displays: [Rect]) -> bool {
+    for display in displays { if contains(inner_part(display), point) { return true } }
     false
+}
+
+fn inner_part(display: Rect) -> Rect {
+    Rect {
+        x: display.x + DISPLAY_BORDER,
+        y: display.y + DISPLAY_BORDER,
+        width: display.width - 2.0 * DISPLAY_BORDER,
+        height: display.height - 2.0 * DISPLAY_BORDER,
+    }
+}
+
+fn contains(area: Rect, point: Point) -> bool {
+    point.x >= area.x && point.x <= area.x + area.width && point.y >= area.y && point.y <= area.y + area.height
+}
+
+fn keep_inside(point: Point, area: Rect) -> Point {
+    Point {
+        x: std.num.clamp(point.x, area.x, area.x + area.width),
+        y: std.num.clamp(point.y, area.y, area.y + area.height),
+    }
 }

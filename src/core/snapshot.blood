@@ -40,6 +40,4 @@ pub struct Snapshot {
     pub button_held: bool = false
     pub pointer: Option<Point> = .None
     pub displays: Vec<Rect> = []
-    /// Fresh randomness for one burst.
-    pub seed: u64 = 0
 }

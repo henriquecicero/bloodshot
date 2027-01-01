@@ -155,7 +155,6 @@ fn read_snapshot(now_ms: u64) -> Snapshot needs { Bridge, Pointer, Sensors } {
         button_held: Sensors.button_held(),
         pointer: pointer_position(),
         displays: displays(),
-        seed: Sensors.random_seed(),
     }
 }
 

@@ -121,9 +121,3 @@ bool bloodshot_button_held(void) {
         || CGEventSourceButtonState(kCGEventSourceStateCombinedSessionState, kCGMouseButtonRight)
         || CGEventSourceButtonState(kCGEventSourceStateCombinedSessionState, kCGMouseButtonCenter);
 }
-
-uint64_t bloodshot_random_seed(void) {
-    uint64_t seed;
-    arc4random_buf(&seed, sizeof seed);
-    return seed;
-}

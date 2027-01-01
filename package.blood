@@ -42,7 +42,6 @@ Package {
             "bloodshot_preference_write_text"
             "bloodshot_quit_choice_add"
             "bloodshot_quit_date_ask"
-            "bloodshot_random_seed"
             "bloodshot_session_read"
             "bloodshot_timer_start"
             "bloodshot_timer_stop"

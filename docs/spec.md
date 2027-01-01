@@ -66,7 +66,7 @@ Everything runs locally and stops when the process ends, except the closed lid o
 | `src/core/policy.blood` | Pure decision from settings, snapshot and state |
 | `src/core/session.blood` | State transitions; returns a list of effects to run |
 | `src/core/scheduler.blood` | Deadlines and cancellation |
-| `src/core/motion.blood` | Pointer path planning with injected randomness |
+| `src/core/motion.blood` | Pointer path planning |
 | `src/core/timed_quit.blood` | Quit deadline and remaining time |
 | `src/platform/contract.blood` | The contract every adapter implements |
 | `src/platform/macos/` | macOS adapter and its Objective-C bridge |
@@ -144,7 +144,6 @@ Stage G0 must prove this design, including whether the session type meets the re
 | `enabled` | Main switch | true |
 | `interval_seconds` | 5 to 86,400 | 300 |
 | `mode` | `Standard`, `Zen` or `Click` | `Zen` on the first run, then the last one chosen |
-| `distance_scale` | Finite number, 0 to 20. Fixed at the default until G3 | 2 |
 | `show_overlay` | Boolean | true, once available |
 | `conditions` | CPU, disk, apps, media | All off; CPU threshold 20% |
 | `pause_when_locked` | Boolean | true |
@@ -196,7 +195,7 @@ conditions_ok = no conditions enabled OR any enabled condition is true
 blocked       = any enabled exclusion is true or unknown
 can_run       = enabled AND mode supported AND permission granted
                 AND conditions_ok AND NOT blocked
-user_returned = idle_time < (now - last_cycle_start) - 0.4 s
+user_returned = idle_time < (now - last_cycle_start) - 0.75 s
 
 if quit deadline passed:       clean up and quit
 else if NOT can_run:           leave Active, show the reason
@@ -235,7 +234,7 @@ Each sequence belongs to a generation number. Disabling the app, changing a sett
 
 ### 5.4 Telling the user from synthetic input
 
-The 0.4 s window in `user_returned` is an approximation: it can miss real activity in that period. Where the system allows it, Bloodshot marks its own events to improve the result. It never records what the user types and keeps no input history.
+The 0.75 s window in `user_returned` is an approximation: it can miss real activity in that period. Where the system allows it, Bloodshot marks its own events to improve the result. It never records what the user types and keeps no input history.
 
 ## 6. Modes
 
@@ -243,13 +242,12 @@ All modes hold the power request while `Active`. If it fails, the app stops and 
 
 ### 6.1 Standard
 
-- A cycle is 35 movements, 10 ms apart, from 0 to 340 ms.
-- The maximum drift from the user's last position is `floor(d * d + 10)`, limited to 10 to 410, where `d` is `distance_scale`. The interface does not present it as an exact pixel distance.
-- Every point must be inside a display, 3 units from its edge, and differ from the starting point.
-- Point selection makes at most 100 attempts in total, then skips the step.
-- Displays may change during a burst, and may sit to the left of or above the main one.
-- The pointer is not moved back at the end, so it never competes with the user.
-- Where only relative movement is available, the planner emits offsets and applies the same drift limit.
+- A cycle is one small circle: 24 moves, 20 ms apart, in about half a second. The last move puts the pointer back where the user left it.
+- The circle has a radius of 6 units and passes through the starting point. It lies towards the middle of the display, so that it also fits beside an edge or in a corner.
+- The outermost 2 units of a display are left alone, because the hot corners are there. A point that would fall there is moved inside.
+- Without a display under the pointer, nothing is sent.
+- Displays may change during a burst, and may sit to the left of or above the main one. Each move is checked again before it is sent.
+- Where only relative movement is available, the planner emits offsets along the same circle.
 
 ### 6.2 Zen
 
@@ -310,7 +308,7 @@ Native API choices are proposals to validate in the stages of section 12.
 - **Permissions:** Standard and Click need permission to post events. Explain why before asking, and check again when the user returns from System Settings. Menu and settings stay usable without it, and Standard keeps the display on while it waits for the permission. Media detection may need Automation permission; ask only when that condition is turned on.
 - **Checking the permission:** use `AXIsProcessTrusted`. On macOS 27.2.1, after the user granted access to the running app, `CGPreflightPostEventAccess` still answered no while `AXIsProcessTrusted` answered yes, and pointer moves worked without a restart. Granting and revoking it while the app runs both show in the menu without a restart.
 - **Where the permission is:** System Settings > Privacy & Security > Device Control and Data Access on macOS 27.2.1. Other versions call it Accessibility.
-- **Standard on a real system:** on macOS 27.2.1 with the packaged app and the 5-minute interval, the pointer moved after 300 s without input, at most 14 units, and stayed still while the user was active.
+- **Standard on a real system:** on macOS 27.2.1 with the packaged app and the 5-minute interval, before the change to the circle, the pointer moved after 300 s without input, at most 14 units, and stayed still while the user was active.
 - **Permission and builds:** an ad-hoc signature changes with every build, so macOS asks again after each one. `scripts/create-signing-certificate.sh` creates a local certificate once, and the builds signed with it keep the same identity.
 - **Lock state:** the key that reports a locked screen, `CGSSessionScreenIsLocked`, is not a guaranteed public contract. Isolate it in the adapter:
 
@@ -326,7 +324,7 @@ A missing locked key means unlocked. Locking and unlocking the screen was tested
 
 - **Idle time:** read the `HIDIdleTime` value of IOKit, which needs no permission. It is not a guaranteed public contract, so a missing value is reported as unknown. `CGEventSourceSecondsSinceLastEventType` is not used: with the user active on macOS 27.2.1, it reported up to 1.8 s more idle time, sampled over 25 s.
 - **Synthetic input:** on macOS 27.2.1, Bloodshot's own moves reset both `HIDIdleTime` and the CoreGraphics idle times, with every event source and tap tried (private, combined or HID source; HID or session tap; 3 moves each). One process resets `HIDIdleTime` at most once every 5 s, so a move that leaves it alone proves nothing.
-- **The 0.4 s window:** in 8 bursts of 35 moves, `HIDIdleTime` never showed an input later than 0.01 s after the start of the burst, so the window of section 5.1 holds. The CoreGraphics idle time went up to 0.47 s after it, in bursts that took about 0.5 s.
+- **The window for its own input:** in 8 bursts of the movement used up to version 0.1.0, `HIDIdleTime` never showed an input later than 0.01 s after the start of the burst, so the longer window of section 5.1 also holds. The circle was measured once, with the packaged app and the 1-minute interval: after 60.4 s without input, the pointer made 24 moves, at most 12 units away, came back to the exact starting point, and `HIDIdleTime` was reset. The CoreGraphics idle time went up to 0.47 s after it, in bursts that took about 0.5 s.
 - **Checking the readings:** `blood run bloodshot.probe.main` prints idle time, lock state and power source once a second for a minute. `blood run bloodshot.pointer_probe.main` moves the pointer 5 units and back; the program that starts it needs the permission.
 - **Coordinates:** use CoreGraphics coordinates throughout and convert only when calling AppKit.
 - **Power source:** `IOPSGetProvidingPowerSourceType`, which needs no permission. On macOS 27.2.1 with the packaged app, unplugging the Mac paused the session and released the power request, and plugging it back in resumed it.
@@ -481,7 +479,7 @@ If a system fails G0, record the compiler version, a minimal example and the alt
 
 ### 13.1 Core
 
-These tests use a simulated clock, simulated snapshots, a fixed random sequence and a fake effect runner.
+These tests use a simulated clock, simulated snapshots and a fake effect runner.
 
 | Case | Expected |
 |---|---|
@@ -497,8 +495,7 @@ These tests use a simulated clock, simulated snapshots, a fixed random sequence 
 | Timer fires exactly at the deadline | One cycle |
 | Timer several intervals late | One cycle |
 | Settings changed during a burst | Old sequence cancelled |
-| Invalid distance, or not a number | Rejected |
-| No valid point after 100 attempts | Step skipped |
+| No display under the pointer | Nothing sent |
 | Click cancelled after button down | Button up attempted, no second click |
 | Turned off twice | Released once, no error |
 | Quit deadline passed | Quits before any new action |

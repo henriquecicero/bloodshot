@@ -21,7 +21,6 @@ extern service Sensors {
     /// A monotonic clock that also counts sleep.
     fn continuous_ms() -> u64 = "bloodshot_continuous_ms"
     fn button_held() -> bool = "bloodshot_button_held"
-    fn random_seed() -> u64 = "bloodshot_random_seed"
 }
 
 // How `sensors.m` reports a key of the session dictionary or of the power management root.

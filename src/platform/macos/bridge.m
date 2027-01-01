@@ -413,7 +413,7 @@ void bloodshot_timer_stop(void) {
 
 void bloodshot_burst_timer_start(void) {
     if (current_session == 0 || burst_timer != nil) return;
-    burst_timer = [NSTimer timerWithTimeInterval:0.01
+    burst_timer = [NSTimer timerWithTimeInterval:0.02
                                          repeats:YES
                                            block:^(NSTimer *fired) {
                                                (void)fired;

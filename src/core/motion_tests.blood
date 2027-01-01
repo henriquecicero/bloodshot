@@ -6,41 +6,47 @@ namespace bloodshot
 const MAIN: Rect = Rect { x: 0.0, y: 0.0, width: 1440.0, height: 900.0 }
 const LEFT: Rect = Rect { x: -1920.0, y: -200.0, width: 1920.0, height: 1080.0 }
 
-test "every planned point is on a display and near the start" (seed: u64, mut random: std.Tape) {
-    let start = Point { x: random.pick(3360).to_f64() - 1920.0, y: random.pick(900).to_f64() }
-    let moves = plan_burst(start, [MAIN, LEFT], 2.0, seed)
-    assert moves.len() == BURST_MOVES
-    for move_to in moves {
-        if move_to is .Some(point) {
-            assert is_on_display(point, [MAIN, LEFT])
-            assert point != start
-            assert point.x - start.x <= 14.0 && start.x - point.x <= 14.0
-            assert point.y - start.y <= 14.0 && start.y - point.y <= 14.0
-        }
+fn distance(a: Point, b: Point) -> f64 { std.f64.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)) }
+
+test "every move is on a display, near the start and different from the one before" (seed: u64, mut random: std.Tape) {
+    let start = Point { x: random.pick(3360).to_f64() - 1920.0, y: random.pick(880).to_f64() }
+    let moves = plan_loop(start, [MAIN, LEFT])
+    assert moves.len() == LOOP_MOVES
+    let before = moves[0]
+    for i in 0..moves.len() {
+        assert is_on_display(moves[i], [MAIN, LEFT])
+        assert distance(moves[i], start) <= 2.0 * LOOP_RADIUS + 0.001
+        if i > 0 { assert moves[i] != before }
+        before = moves[i]
     }
 }
 
-test "the same seed plans the same burst" {
+test "the loop is a circle that ends where it began" {
     let start = Point { x: 700.0, y: 400.0 }
-    assert plan_burst(start, [MAIN], 2.0, 7) == plan_burst(start, [MAIN], 2.0, 7)
-    assert plan_burst(start, [MAIN], 2.0, 7) != plan_burst(start, [MAIN], 2.0, 8)
+    let moves = plan_loop(start, [MAIN])
+    // The last move comes first.
+    assert distance(moves[0], start) < 0.001
+    assert distance(moves[LOOP_MOVES / 2], start) > 2.0 * LOOP_RADIUS - 0.001
+    for i in 1..LOOP_MOVES { assert distance(moves[i], start) > 1.0 }
 }
 
-test "moves are skipped when no valid point exists" {
-    for move_to in plan_burst(Point { x: 5000.0, y: 5000.0 }, [MAIN], 2.0, 1) { assert move_to == .None }
-    for move_to in plan_burst(Point { x: 10.0, y: 10.0 }, [], 2.0, 1) { assert move_to == .None }
+test "a pointer in a corner moves away from it" {
+    for corner in [Point { x: 0.0, y: 0.0 }, Point { x: 1440.0, y: 900.0 }] {
+        let moves = plan_loop(corner, [MAIN])
+        assert moves.len() == LOOP_MOVES
+        for point in moves { assert is_on_display(point, [MAIN]) }
+        assert distance(moves[LOOP_MOVES / 2], corner) > LOOP_RADIUS
+    }
 }
 
-test "drift grows with the distance and stays within its limits" {
-    assert max_drift(0.0) == 10
-    assert max_drift(2.0) == 14
-    assert max_drift(20.0) == 410
-    assert max_drift(500.0) == 410
+test "nothing is planned away from every display" {
+    assert plan_loop(Point { x: 5000.0, y: 5000.0 }, [MAIN]).len() == 0
+    assert plan_loop(Point { x: 10.0, y: 10.0 }, []).len() == 0
 }
 
-test "display edges keep a margin" {
-    assert is_on_display(Point { x: 3.0, y: 3.0 }, [MAIN])
-    assert !is_on_display(Point { x: 2.0, y: 3.0 }, [MAIN])
-    assert !is_on_display(Point { x: 1438.0, y: 3.0 }, [MAIN])
+test "the border of a display is left alone" {
+    assert is_on_display(Point { x: 2.0, y: 2.0 }, [MAIN])
+    assert !is_on_display(Point { x: 1.0, y: 2.0 }, [MAIN])
+    assert !is_on_display(Point { x: 1439.0, y: 2.0 }, [MAIN])
     assert is_on_display(Point { x: -100.0, y: -100.0 }, [MAIN, LEFT])
 }
