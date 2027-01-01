@@ -40,7 +40,7 @@ th, td { padding: .5rem .75rem .5rem 0; border-bottom: 1px solid var(--line); te
 <header class="side">
 <img src="app-icon.svg" alt="">
 <h1>Bloodshot</h1>
-<p>Keeps your Mac awake from the menu bar. Click the eye to open its menu.</p>
+<p>Keeps the Mac awake from the menu bar. Click the eye to open the menu.</p>
 <nav aria-labelledby="contents">
 <h2 id="contents">Contents</h2>
 <ul>
@@ -52,7 +52,7 @@ th, td { padding: .5rem .75rem .5rem 0; border-bottom: 1px solid var(--line); te
 <li><a href="#quit">Quitting at a chosen time</a></li>
 <li><a href="#battery">Battery charge limit</a></li>
 <li><a href="#updates">Updates</a></li>
-<li><a href="#problems">If something doesn't work</a></li>
+<li><a href="#problems">Troubleshooting</a></li>
 <li><a href="#privacy">Privacy</a></li>
 </ul>
 </nav>
@@ -70,67 +70,67 @@ th, td { padding: .5rem .75rem .5rem 0; border-bottom: 1px solid var(--line); te
 </table></div>
 
 <h2 id="modes">Zen and Standard</h2>
-<p>Both modes keep the display on all the time, whether or not you use the Mac. You can read for hours without touching anything.</p>
+<p>Both modes keep the display on continuously, with or without activity on the Mac.</p>
 <ul>
-<li><b>Zen</b> does only that. It never moves the pointer and needs no permission.</li>
-<li><b>Standard</b> also moves the pointer a little when you have been away for the chosen <b>Interval</b>, and again after each interval. It stops when you come back.</li>
+<li><b>Zen</b> only keeps the display on. The pointer is never moved, and no permission is required.</li>
+<li><b>Standard</b> also moves the pointer slightly after the chosen <b>Interval</b> without input, and again after each interval. The movement stops when input resumes.</li>
 </ul>
-<p>Standard needs your permission to move the pointer. macOS asks for it in System Settings &gt; Privacy &amp; Security &gt; Device Control and Data Access, which some versions call Accessibility. Until you allow it, Standard only keeps the display on.</p>
+<p>Standard requires permission to move the pointer. macOS asks for the permission in System Settings &gt; Privacy &amp; Security &gt; Device Control and Data Access, called Accessibility on some versions. Without the permission, Standard only keeps the display on.</p>
 
 <h2 id="chat">Staying available in Teams and other chat apps</h2>
-<p>Many chat apps show you as away after a few minutes without input. Zen doesn't change that, because it sends no input. For the best chance of staying available:</p>
+<p>Many chat apps change the status to away after a few minutes without input. Zen does not prevent that, because no input is sent. Recommended settings for staying available:</p>
 <ul>
 <li>Choose <b>Standard</b> with an interval of 1 or 2 minutes.</li>
-<li>Leave the screen unlocked. Bloodshot never moves the pointer on a locked screen.</li>
-<li>With the lid closed, use an external display. Without a display there is nowhere to move the pointer.</li>
+<li>Leave the screen unlocked. The pointer is never moved on a locked screen.</li>
+<li>With the lid closed, use an external display. Without a display, the pointer cannot be moved.</li>
 </ul>
-<p>Each app decides for itself when you are away, so this can't be guaranteed.</p>
+<p>The rules for the away status vary by app, so the result cannot be guaranteed.</p>
 
 <h2 id="pauses">Pauses</h2>
-<p>While Bloodshot is paused, the display can turn off as usual and the pointer doesn't move.</p>
+<p>While Bloodshot is paused, the display can turn off as usual and the pointer is not moved.</p>
 <ul>
-<li><b>Pause When the Screen Is Locked</b> also pauses while another user is in front.</li>
-<li><b>Pause on Battery Power</b> pauses while the Mac is unplugged. It has no effect while <b>Keep Awake with the Lid Closed</b> is on.</li>
+<li><b>Pause When the Screen Is Locked</b> also applies while another user is in front.</li>
+<li><b>Pause on Battery Power</b> applies while the Mac is unplugged. This option has no effect while <b>Keep Awake with the Lid Closed</b> is on.</li>
 </ul>
 
 <h2 id="lid">Keeping the Mac awake with the lid closed</h2>
-<p><b>Keep Awake with the Lid Closed</b> turns off sleep for the whole Mac, even on battery. macOS asks for an administrator's password when you turn it on. Turning it off needs none.</p>
+<p><b>Keep Awake with the Lid Closed</b> turns off sleep for the whole Mac, even on battery. Turning the option on requires an administrator's password. Turning the option off does not.</p>
 <ul>
-<li><b>Without an external display,</b> a Mac normally sleeps when you close the lid. This option is mainly for that case.</li>
-<li><b>With an external display,</b> macOS may keep the Mac awake by itself, so you may not need the option. Turn it on if the Mac sleeps when you unplug it from power.</li>
+<li><b>Without an external display,</b> closing the lid normally puts the Mac to sleep. The option is mainly intended for this case.</li>
+<li><b>With an external display,</b> macOS may keep the Mac awake without the option. Turn the option on if the Mac sleeps when unplugged from power.</li>
 </ul>
-<p class="note"><b>Quitting Bloodshot leaves this option on.</b> A closed Mac that stays awake can get hot in a bag and run out of battery, so turn the option off before you put the Mac away.</p>
-<p>It ends when you turn it off, turn <b>Keep Awake</b> off, or when <b>Quit After</b> ends the app. If sleep was turned off outside Bloodshot, the option shows as on, and turning it off asks for the password.</p>
+<p class="note"><b>Quitting Bloodshot leaves this option on.</b> A closed Mac that stays awake can overheat in a bag and drain the battery. Turn the option off before transporting the Mac.</p>
+<p>The option ends when turned off, when <b>Keep Awake</b> is turned off, or when <b>Quit After</b> ends the app. If sleep was turned off outside Bloodshot, the option is shown as on, and turning the option off requires the password.</p>
 
 <h2 id="quit">Quitting at a chosen time</h2>
-<p><b>Quit After</b> ends Bloodshot after the time you choose, or at a date and time up to 30 days ahead. Then the Mac can sleep again, even if it was kept awake with the lid closed.</p>
+<p><b>Quit After</b> ends Bloodshot after the chosen time, or at a date and time up to 30 days ahead. The Mac can then sleep again, even if <b>Keep Awake with the Lid Closed</b> was on.</p>
 <ul>
-<li>Pauses and sleep don't stop the countdown.</li>
-<li>Choosing a time again starts over.</li>
-<li>Turning <b>Keep Awake</b> off or quitting cancels it.</li>
+<li>Pauses and sleep do not stop the countdown.</li>
+<li>Choosing a time again restarts the countdown.</li>
+<li>Turning <b>Keep Awake</b> off or quitting the app cancels the countdown.</li>
 </ul>
 
 <h2 id="battery">Battery charge limit</h2>
-<p><b>Battery Charge Limit…</b> opens the Battery settings of macOS, where you can set a limit from 80 to 100% with the info button next to Charging. It needs macOS 26.4 or later and a Mac with a battery. Bloodshot never changes the limit itself.</p>
+<p><b>Battery Charge Limit…</b> opens the Battery settings of macOS. The info button next to Charging offers a limit from 80 to 100%. This option requires macOS 26.4 or later and a Mac with a battery. Bloodshot never changes the limit directly.</p>
 
 <h2 id="updates">Updates</h2>
-<p><b>Check for Updates…</b> asks GitHub for the latest version, and only when you choose it. If there is a new one, you can open its download page. Bloodshot never downloads or installs anything by itself.</p>
+<p><b>Check for Updates…</b> asks GitHub for the latest version, only when chosen from the menu. If a new version is available, Bloodshot offers to open the download page. Nothing is downloaded or installed automatically.</p>
 
-<h2 id="problems">If something doesn't work</h2>
+<h2 id="problems">Troubleshooting</h2>
 <ul>
-<li><b>The menu says "Paused".</b> The same line gives the reason. Turn off the matching pause if you don't want it.</li>
-<li><b>The pointer doesn't move.</b> Check that the mode is Standard, that the permission is on, and that you have been away for the whole interval.</li>
-<li><b>The menu says "Could not keep the display on".</b> Turn <b>Keep Awake</b> off and on to try again.</li>
-<li><b>The Mac stays awake with the lid closed, but the option is off.</b> An external display or another app may be keeping it awake.</li>
-<li><b>The Mac doesn't sleep after quitting.</b> Open Bloodshot and check whether <b>Keep Awake with the Lid Closed</b> is on.</li>
+<li><b>The menu shows "Paused".</b> The same line gives the reason. To avoid the pause, turn off the corresponding option.</li>
+<li><b>The pointer does not move.</b> Check that the mode is Standard, that the permission is on, and that the whole interval has passed without input.</li>
+<li><b>The menu shows "Could not keep the display on".</b> Turn <b>Keep Awake</b> off and on to try again.</li>
+<li><b>The Mac stays awake with the lid closed, but the option is off.</b> An external display or another app may be keeping the Mac awake.</li>
+<li><b>The Mac does not sleep after quitting.</b> Open Bloodshot and check whether <b>Keep Awake with the Lid Closed</b> is on.</li>
 </ul>
 
 <h2 id="privacy">Privacy</h2>
-<p>Everything runs on your Mac. Bloodshot has no account and never reads what you type. It only checks how long ago the last input was.</p>
-<p>It uses the internet only for <b>Check for Updates…</b>. GitHub then sees the request, as with any visit to its site, but no data about you or how you use the app.</p>
+<p>Everything runs locally on the Mac. Bloodshot has no account and never reads typed text. Only the time since the last input is checked.</p>
+<p>The internet is used only for <b>Check for Updates…</b>. GitHub then receives the request, as with any visit to the site, but no data about the user or the use of the app.</p>
 
 <footer>
-<p>Bloodshot is written in <a href="https://blood-lang.org/">Blood</a>. It is free software under the GNU General Public License, and its <a href="https://github.com/henriquecicero/bloodshot">source code</a> is on GitHub.</p>
+<p>Bloodshot is written in <a href="https://blood-lang.org/">Blood</a>. Bloodshot is free software under the GNU General Public License. The <a href="https://github.com/henriquecicero/bloodshot">source code</a> is on GitHub.</p>
 </footer>
 </main>
 </div>

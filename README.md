@@ -1,25 +1,25 @@
 <div align="center">
   <img src="resources/icon/app-icon.svg" alt="Bloodshot icon" width="160">
   <h1>Bloodshot</h1>
-  <p>A macOS menu bar app that keeps your Mac awake, written in <a href="https://blood-lang.org/">Blood</a>.</p>
+  <p>A macOS menu bar app that keeps the Mac awake, written in <a href="https://blood-lang.org/">Blood</a>.</p>
 </div>
 
-Bloodshot keeps the display on while you read, present or wait for a long task. If you want, it also moves the pointer a little while you are away.
+Bloodshot keeps the display on during reading, presentations and long tasks. An optional mode also moves the pointer slightly when the Mac is idle.
 
 ## Features
 
-- **Zen:** keeps the display on. It never touches the pointer and needs no permission.
-- **Standard:** also moves the pointer when you have been away for 1 minute or more, and stops when you come back.
+- **Zen:** keeps the display on. The pointer is never moved, and no permission is required.
+- **Standard:** also moves the pointer after a period without input, from 1 minute, and stops when input resumes.
 - **Lid closed:** keeps the Mac awake with the lid closed, even on battery.
-- **Pauses:** stops while the screen is locked or the Mac is on battery, if you choose.
+- **Pauses:** optional pauses while the screen is locked or the Mac is on battery.
 - **Quit After:** quits after a while, or at a date and time.
-- **Battery charge limit:** opens the macOS setting for it.
-- **Private:** no account and no tracking. It uses the internet only when you check for updates.
+- **Battery charge limit:** opens the corresponding macOS setting.
+- **Private:** no account and no tracking. The internet is used only for update checks requested from the menu.
 
-Each option is explained in **Bloodshot Help**, in the app's menu.
+**Bloodshot Help**, in the menu of the app, describes each option.
 
 > [!WARNING]
-> A closed Mac that stays awake can get hot in a bag and run out of battery. Turn off **Keep Awake with the Lid Closed** before you put it away: quitting Bloodshot leaves it on.
+> A closed Mac that stays awake can overheat in a bag and drain the battery. Turn off **Keep Awake with the Lid Closed** before transporting the Mac: quitting Bloodshot leaves the option on.
 
 ## Requirements
 
@@ -28,11 +28,11 @@ Each option is explained in **Bloodshot Help**, in the app's menu.
 
 ## Install
 
-There is no release yet. When there is one, it will be on the [releases page](https://github.com/henriquecicero/bloodshot/releases). Until then, build it from source.
+No release is available yet. Releases will be published on the [releases page](https://github.com/henriquecicero/bloodshot/releases). Until then, build the app from source.
 
 ## Build from source
 
-You need the Xcode Command Line Tools and [Blood](https://blood-lang.org/), a programming language in early development. The project is pinned to version 0.0.28, and Blood offers to download it if yours is different.
+The build requires the Xcode Command Line Tools and [Blood](https://blood-lang.org/), a programming language in early development. The project is pinned to version 0.0.28, and Blood offers to download that version if a different one is installed.
 
 ```sh
 brew install anomalyco/tap/blood
@@ -44,7 +44,7 @@ open dist/Bloodshot.app
 
 macOS ties the Standard mode's permission to the app's signature. To keep the permission between builds, run `./scripts/create-signing-certificate.sh` once before building.
 
-To check your changes:
+To check changes:
 
 ```sh
 blood check
