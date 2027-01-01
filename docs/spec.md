@@ -381,7 +381,7 @@ Two separate questions decide what works: the display server (X11 or Wayland) an
 
 | Platform | Package | Notes |
 |---|---|---|
-| macOS | `Bloodshot.app` in a disk image or zip | Developer ID signature and notarization; `LSUIElement` set |
+| macOS | `Bloodshot.app` in a disk image, inside a zip that keeps the icon of the image | Developer ID signature and notarization; `LSUIElement` set |
 | Linux | `.tar.gz` first | Flatpak and distribution packages later |
 | Windows | `.zip` first | Unsigned builds may trigger a SmartScreen warning |
 
@@ -390,7 +390,7 @@ Two separate questions decide what works: the display server (X11 or Wayland) an
 - App stores are not planned: their terms may conflict with the GPL.
 - The bundle identifier is `com.puzzlezle.bloodshot`. Do not change it after a release: macOS ties permissions to it.
 - `scripts/build-macos-app.sh` builds `dist/Bloodshot.app` for local use only, signed with a local certificate or ad hoc.
-- `scripts/release-macos-app.sh` builds the signed disk image and its checksum. With `--notarize` it also sends the image to Apple, and only from a clean working tree. It publishes nothing.
+- `scripts/release-macos-app.sh` builds the signed disk image, in its zip, and the checksum. With `--notarize` it also sends the image to Apple, and only from a clean working tree. It publishes nothing.
 
 ### 10.3 Updates
 
