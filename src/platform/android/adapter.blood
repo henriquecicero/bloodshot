@@ -6,6 +6,9 @@ namespace bloodshot
 // The Android app has no callbacks into native code. Java delivers an event together with the readings,
 // and gets back the effects as lines of text. A session lasts from turning the app on to turning it off.
 
+/// In minutes. Shorter ones than on a computer, for a recipe or a call.
+const ANDROID_QUIT_PRESETS: [u64; 7] = [5, 15, 30, 60, 120, 240, 480]
+
 /// Keep these codes in step with `Core.java`. Only timed quit uses the value.
 fn android_event(code: i32, value: u64) -> Option<Event> {
     match code {
@@ -15,22 +18,25 @@ fn android_event(code: i32, value: u64) -> Option<Event> {
         4 => .Some(.PauseOnBatteryToggled)
         5 => .Some(.QuitAfterSelected { minutes: value })
         6 => .Some(.PowerFailed)
+        7 => .Some(.PauseOnLowBatteryToggled)
         _ => .None
     }
 }
 
 /// The screen cannot be kept on over the lock screen, so the pause for it is always on.
-fn android_session(pause_on_battery: bool) -> Session {
-    Session { settings: Settings { pause_when_locked: true, pause_on_battery } }
+priv fn android_session(pause_on_battery: bool, pause_on_low_battery: bool) -> Session {
+    Session { settings: Settings { pause_when_locked: true, pause_on_battery, pause_on_low_battery } }
 }
 
 /// `plugged` is 1 on mains power, 0 on battery, and anything else if the reading failed.
-fn android_snapshot(now_ms: u64, continuous_ms: u64, locked: bool, plugged: i32) -> Snapshot {
+/// `percent` is negative if the charge could not be read.
+fn android_snapshot(now_ms: u64, continuous_ms: u64, locked: bool, plugged: i32, percent: i32) -> Snapshot {
     Snapshot {
         now_ms,
         continuous_ms,
         screen: if locked { .Locked } else { .Unlocked },
         power_source: match plugged { 0 => .Battery, 1 => .Mains, _ => .Unknown },
+        battery_percent: if percent < 0 { .None } else { .Some(percent.to_u64()) },
     }
 }
 
@@ -43,7 +49,9 @@ fn android_reply(effects: Vec<Effect>, session: Session, now: Snapshot) -> str {
             .ReleasePower => "release\n"
             .StartTimer => "timer on\n"
             .StopTimer => "timer off\n"
-            .SaveSettings { settings } => "pause_on_battery ${settings.pause_on_battery}\n"
+            .SaveSettings { settings } => {
+                "pause_on_battery ${settings.pause_on_battery}\npause_on_low_battery ${settings.pause_on_low_battery}\n"
+            }
             .UpdateTray { .. } => android_view(session, now)
             .StopApp => "stop\n"
             // Nothing below can happen: no event of Android leads to it.
@@ -83,6 +91,6 @@ fn android_view(session: Session, now: Snapshot) -> str {
 /// The choices for timed quit, one per line: the minutes, a space and the name.
 fn android_quit_choices() -> str {
     let choices = "0 Never\n"
-    for minutes in QUIT_PRESETS { choices = "$choices$minutes ${interval_text(minutes * 60)}\n" }
+    for minutes in ANDROID_QUIT_PRESETS { choices = "$choices$minutes ${interval_text(minutes * 60)}\n" }
     choices
 }

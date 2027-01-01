@@ -5,4 +5,6 @@
     <color name="accent">#ff6b66</color>
     <color name="window">#15161a</color>
     <color name="card">#24262d</color>
+    <color name="widget_title">#f4f2f1</color>
+    <color name="widget_note">#b6b8bf</color>
 </resources>

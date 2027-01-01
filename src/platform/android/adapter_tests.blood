@@ -13,8 +13,8 @@ fn android_send(mut session: Session, code: i32, value: u64, now: Snapshot) -> s
 }
 
 test "turning the app on holds the screen, and turning it off releases it" {
-    let session = android_session(false)
-    let now = android_snapshot(1000, 1000, false, 1)
+    let session = android_session(false, true)
+    let now = android_snapshot(1000, 1000, false, 1, 80)
     assert android_send(mut session, 1, 0, now)
         == "ok\nhold\ntimer on\nstate active\nstatus Keeping the screen on\n"
     let off = android_send(mut session, 3, 0, now)
@@ -22,41 +22,51 @@ test "turning the app on holds the screen, and turning it off releases it" {
 }
 
 test "the lock screen pauses it, and unlocking resumes it" {
-    let session = android_session(false)
-    let _ = android_send(mut session, 1, 0, android_snapshot(0, 0, false, 0))
-    assert android_send(mut session, 2, 0, android_snapshot(1000, 1000, true, 0))
+    let session = android_session(false, true)
+    let _ = android_send(mut session, 1, 0, android_snapshot(0, 0, false, 0, 80))
+    assert android_send(mut session, 2, 0, android_snapshot(1000, 1000, true, 0, 80))
         == "ok\nrelease\nstate paused\nstatus Paused: the screen is locked\n"
-    assert android_send(mut session, 2, 0, android_snapshot(2000, 2000, false, 0))
+    assert android_send(mut session, 2, 0, android_snapshot(2000, 2000, false, 0, 80))
         == "ok\nhold\nstate active\nstatus Keeping the screen on\n"
 }
 
 test "the battery pauses it only with the option on" {
-    let on_battery = android_snapshot(0, 0, false, 0)
-    let session = android_session(false)
+    let on_battery = android_snapshot(0, 0, false, 0, 80)
+    let session = android_session(false, true)
     assert android_send(mut session, 1, 0, on_battery).contains("hold\n")
     assert android_send(mut session, 4, 0, on_battery)
-        == "ok\npause_on_battery true\nrelease\nstate paused\nstatus Paused: on battery power\n"
-    assert android_send(mut session, 2, 0, android_snapshot(0, 0, false, -1))
+        == "ok\npause_on_battery true\npause_on_low_battery true\nrelease\nstate paused\nstatus Paused: on battery power\n"
+    assert android_send(mut session, 2, 0, android_snapshot(0, 0, false, -1, 80))
         .contains("Paused: could not read the power source")
 }
 
 test "timed quit shows the time left, then stops the app" {
-    let session = android_session(false)
-    let _ = android_send(mut session, 1, 0, android_snapshot(0, 0, false, 1))
-    assert android_send(mut session, 5, 30, android_snapshot(0, 0, false, 1)).ends_with("left 30 min\n")
-    let due = android_send(mut session, 2, 0, android_snapshot(1000, 30 * MINUTE_MS, false, 1))
+    let session = android_session(false, true)
+    let _ = android_send(mut session, 1, 0, android_snapshot(0, 0, false, 1, 80))
+    assert android_send(mut session, 5, 30, android_snapshot(0, 0, false, 1, 80)).ends_with("left 30 min\n")
+    let due = android_send(mut session, 2, 0, android_snapshot(1000, 30 * MINUTE_MS, false, 1, 80))
     assert due == "ok\ntimer off\nrelease\nstop\n"
 }
 
 test "a refused permission ends in the error state" {
-    let session = android_session(false)
-    let now = android_snapshot(0, 0, false, 1)
+    let session = android_session(false, true)
+    let now = android_snapshot(0, 0, false, 1, 80)
     let _ = android_send(mut session, 1, 0, now)
     assert android_send(mut session, 6, 0, now) == "ok\ntimer off\nstate error\nstatus Could not keep the screen on\n"
 }
 
 test "unknown events of Android are rejected, and the choices start with never" {
-    let session = android_session(false)
+    let session = android_session(false, true)
     assert android_send(mut session, 99, 0, Snapshot {}) == "rejected"
-    assert android_quit_choices() == "0 Never\n30 30 minutes\n60 1 hour\n120 2 hours\n240 4 hours\n480 8 hours\n"
+    assert android_quit_choices() == "0 Never\n5 5 minutes\n15 15 minutes\n30 30 minutes\n60 1 hour\n120 2 hours\n240 4 hours\n480 8 hours\n"
+}
+
+test "a low battery pauses it unless the option is off" {
+    let low = android_snapshot(0, 0, false, 0, 15)
+    let session = android_session(false, true)
+    assert android_send(mut session, 1, 0, low) == "ok\ntimer on\nstate paused\nstatus Paused: the battery is low\n"
+    assert android_send(mut session, 2, 0, android_snapshot(0, 0, false, 1, 15)).contains("hold\n")
+    let _ = android_send(mut session, 2, 0, low)
+    assert android_send(mut session, 7, 0, low)
+        == "ok\npause_on_battery false\npause_on_low_battery false\nhold\nstate active\nstatus Keeping the screen on\n"
 }

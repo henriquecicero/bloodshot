@@ -409,7 +409,7 @@ Main differences from the original: it runs on several systems, CPU usage covers
 
 ## 11. Android
 
-The Android app shares `src/core` and covers Zen only: a Quick Settings tile and a small screen that keep the display on, with timed quit and pause on battery. Pointer movement and clicks are out of scope: they would need an accessibility service, which Google Play restricts. The lid option does not apply.
+The Android app shares `src/core` and covers Zen only: a Quick Settings tile and a small screen that keep the display on, with timed quit and pauses. A widget for the home screen has the same switch. Pointer movement and clicks are out of scope: they would need an accessibility service, which Google Play restricts. The lid option does not apply.
 
 ### 11.1 Structure
 
@@ -427,6 +427,10 @@ The Android app shares `src/core` and covers Zen only: a Quick Settings tile and
 - **Why not a wake lock:** it needs no permission from the user, but Samsung's Android 13 marked it as abuse after 9 seconds and let the screen turn off.
 - **Lock screen:** the app always pauses while the device is locked or the screen is off. The power button works as usual.
 - **Permission removed while on:** the app reports the error. The timeout can only be put back once the permission returns.
+- **Low battery:** the app pauses at 15% or less while no charger is connected, unless the option is turned off. It is on by default, and resumes with the charger.
+- **Timed quit:** also offers 5 and 15 minutes, which the computer apps do not.
+- **Device turned off while on:** the app turns off first, and puts the timeout back.
+- **Widget:** one tap turns the app on or off. Without the permission, the tap opens the app.
 - **Notification:** Android requires one while the service runs. It shows the status and has a button to turn the app off.
 - **Restart:** the app stays off after a restart of the device, or if the system ends it.
 
@@ -437,10 +441,13 @@ Checked on 1 January 2027 on a Galaxy A12 (Android 12), a Galaxy Tab S7 (Android
 - The screen stays on, also on the password screen of the system settings, where the invisible window failed.
 - The timeout returns after a pause on battery, after turning off, with the power button, after the app is killed, and once a removed permission is given back.
 - A timeout chosen while the app is on is the one that returns.
+- The app resumes after an unlock, checked on the A12 and the Tab S7.
 
-Checked with the first version, before the change from the window to the timeout: the button in the notification, the start of timed quit, **Add to Quick Settings** on the A36, and resuming after an unlock on the Tab S7.
+Checked with the first version, before the change from the window to the timeout: the button in the notification, and **Add to Quick Settings** on the A36.
 
-Not checked yet: a restart of the device while on, Android 9 to 11, devices of other makers, hours of continuous use, the end of a timed quit on a device, a request to turn on from the lock screen, and the permission for a package installed from a file: recent versions of Android may block it until it is allowed in the app's system page. The tests installed the app with `adb`.
+The same devices also passed these checks: the pause at 15% with a simulated charge, a timed quit of 5 minutes up to its start, and the widget, added from the app and tapped. The tap without the permission was checked on the A36 only.
+
+Not checked yet: turning the device off or restarting it while on, Android 9 to 11, devices of other makers, hours of continuous use, the end of a timed quit on a device, a request to turn on from the lock screen, and the permission for a package installed from a file: recent versions of Android may block it until it is allowed in the app's system page. The tests installed the app with `adb`.
 
 ### 11.4 Distribution
 
@@ -457,7 +464,7 @@ Distribution would be through GitHub Releases or F-Droid. `scripts/build-android
 | R2: Linux release | MVP on X11 and Wayland | Section 13 passes on GNOME and KDE |
 | R3: Windows release | MVP on Windows | Section 13 passes on Windows 10 and 11 |
 | G3: full features | Click, all conditions, front app, overlay, start at login, settings window, pointer distance | Each feature is tested, or marked unavailable, per system |
-| A1: Android release | Zen, tile, timed quit, pause on battery | The checks of section 11.3 pass on the signed package |
+| A1: Android release | Zen, tile, widget, timed quit, pauses | The checks of section 11.3 pass on the signed package |
 
 G0 checks, per system:
 

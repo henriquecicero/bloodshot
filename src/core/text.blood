@@ -74,6 +74,7 @@ fn pause_text(reason: PauseReason) -> str {
         .LockStateUnknown => "could not tell if the screen is locked"
         .OnBattery => "on battery power"
         .PowerSourceUnknown => "could not read the power source"
+        .LowBattery => "the battery is low"
     }
 }
 

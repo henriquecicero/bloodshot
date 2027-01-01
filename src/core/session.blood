@@ -7,6 +7,8 @@ pub const DEFAULT_DISTANCE_SCALE: f64 = 2.0
 
 /// Input this soon after a cycle starts is taken for the cycle's own moves.
 const OWN_INPUT_MS: u64 = 400
+/// From this charge down, the battery is low.
+const LOW_BATTERY_PERCENT: u64 = 15
 
 @derive(Copy, Eq, Show)
 pub enum Event {
@@ -16,6 +18,7 @@ pub enum Event {
     IntervalSelected { seconds: u64 }
     PauseWhenLockedToggled
     PauseOnBatteryToggled
+    PauseOnLowBatteryToggled
     PermissionDeclined
     LidToggled
     /// The system accepted the last change to the lid setting.
@@ -72,7 +75,7 @@ pub enum Effect {
 pub enum TrayIcon { Awake, Paused, Off }
 
 @derive(Copy, Eq, Show)
-pub enum PauseReason { ScreenLocked, SessionInactive, LockStateUnknown, OnBattery, PowerSourceUnknown }
+pub enum PauseReason { ScreenLocked, SessionInactive, LockStateUnknown, OnBattery, PowerSourceUnknown, LowBattery }
 
 @derive(Copy, Eq, Show)
 pub enum State { Disabled, Active { since_ms: u64 }, Paused { reason: PauseReason }, Error, Quitting }
@@ -145,6 +148,10 @@ pub fn step(mut session: Session, event: Event, now: Snapshot) -> Vec<Effect> {
         }
         .PauseOnBatteryToggled => {
             session.settings.pause_on_battery = !session.settings.pause_on_battery
+            apply_settings(mut session, now)
+        }
+        .PauseOnLowBatteryToggled => {
+            session.settings.pause_on_low_battery = !session.settings.pause_on_low_battery
             apply_settings(mut session, now)
         }
         .PermissionDeclined => {
@@ -288,6 +295,10 @@ fn pause_reason(session: Session, now: Snapshot) -> Option<PauseReason> {
             .Unknown => return .Some(.PowerSourceUnknown)
             .Mains => {}
         }
+    }
+    // A failed reading is no reason to pause here: the charge only matters once it is known to be low.
+    if session.settings.pause_on_low_battery && now.power_source == .Battery {
+        if now.battery_percent is .Some(percent) && percent <= LOW_BATTERY_PERCENT { return .Some(.LowBattery) }
     }
     .None
 }

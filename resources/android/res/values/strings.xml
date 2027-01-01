@@ -5,13 +5,16 @@
     <string name="app_name">Bloodshot</string>
     <string name="keep_awake">Keep Screen On</string>
     <string name="pause_on_battery">Pause on Battery Power</string>
+    <string name="pause_on_low_battery">Pause on Low Battery</string>
     <string name="quit_after">Turn Off After</string>
     <string name="permission_text">Permission is required to modify system settings. Only the screen timeout is changed, and the previous value returns when Bloodshot pauses or turns off.</string>
     <string name="allow">Allow</string>
     <string name="add_tile">Add to Quick Settings</string>
     <string name="tile_added">Bloodshot is in Quick Settings. The tile may be on the last page.</string>
     <string name="tile_failed">The tile could not be added. Edit Quick Settings to add it.</string>
-    <string name="help">The screen stays on while the device is unlocked. The power button and the lock screen work as usual, and Bloodshot pauses until the device is unlocked again.\n\nTurn off Bloodshot before removing the app or the permission. Otherwise, the screen timeout stays at the longest value until it is changed in the system settings.\n\nA screen that stays on uses more battery. A still image on the screen for many hours can leave a mark on some displays.</string>
+    <string name="add_widget">Add to Home Screen</string>
+    <string name="widget_description">Keeps the screen on with one tap.</string>
+    <string name="help">The screen stays on while the device is unlocked. The power button and the lock screen work as usual, and Bloodshot pauses until the device is unlocked again.\n\nPause on Low Battery applies at 15% or less, while no charger is connected.\n\nTurn off Bloodshot before removing the app or the permission. Otherwise, the screen timeout stays at the longest value until it is changed in the system settings.\n\nA screen that stays on uses more battery. A still image on the screen for many hours can leave a mark on some displays.</string>
     <string name="source">Source Code</string>
     <string name="releases">Releases</string>
     <string name="version">Version %s. Written in Blood.</string>

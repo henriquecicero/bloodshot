@@ -34,9 +34,10 @@ static jstring to_java(JNIEnv *env, int32_t length, uint8_t *reply) {
     return (*env)->NewStringUTF(env, (const char *)reply);
 }
 
-JNIEXPORT jlong JNICALL Java_com_puzzlezle_bloodshot_Core_start(JNIEnv *env, jclass type, jboolean pause_on_battery) {
+JNIEXPORT jlong JNICALL Java_com_puzzlezle_bloodshot_Core_start(
+    JNIEnv *env, jclass type, jboolean pause_on_battery, jboolean pause_on_low_battery) {
     (void)type;
-    uint64_t session = bloodshot_android_start(pause_on_battery);
+    uint64_t session = bloodshot_android_start(pause_on_battery, pause_on_low_battery);
     if (session == 0) fail(env, 0);
     return (jlong)session;
 }
@@ -49,11 +50,11 @@ JNIEXPORT void JNICALL Java_com_puzzlezle_bloodshot_Core_end(JNIEnv *env, jclass
 
 JNIEXPORT jstring JNICALL Java_com_puzzlezle_bloodshot_Core_deliver(
     JNIEnv *env, jclass type, jlong session, jint code, jlong value, jlong now_ms, jlong continuous_ms,
-    jboolean locked, jint plugged) {
+    jboolean locked, jint plugged, jint percent) {
     (void)type;
     uint8_t reply[REPLY_SIZE + 1];
     return to_java(env, bloodshot_android_deliver((uint64_t)session, code, (uint64_t)value, (uint64_t)now_ms,
-        (uint64_t)continuous_ms, locked, plugged, reply, REPLY_SIZE), reply);
+        (uint64_t)continuous_ms, locked, plugged, percent, reply, REPLY_SIZE), reply);
 }
 
 JNIEXPORT jstring JNICALL Java_com_puzzlezle_bloodshot_Core_quitChoices(JNIEnv *env, jclass type) {

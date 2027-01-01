@@ -35,7 +35,10 @@ public final class KeepAwakeService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable timer = this::onTimer;
     private final BroadcastReceiver changes = new BroadcastReceiver() {
-        @Override public void onReceive(Context context, Intent intent) { send(Core.TIMER_FIRED, 0); }
+        @Override public void onReceive(Context context, Intent intent) {
+            // The timeout must be put back before the device turns off.
+            send(Intent.ACTION_SHUTDOWN.equals(intent.getAction()) ? Core.QUIT_SELECTED : Core.TIMER_FIRED, 0);
+        }
     };
     private long session;
     private boolean holding;
@@ -50,19 +53,30 @@ public final class KeepAwakeService extends Service {
 
     static String status() { return isOn() ? running.status : ""; }
 
+    /** What the tile and the widget show under the name. */
+    static String summary(Context context) {
+        if (!isOn()) return context.getString(R.string.off);
+        if (!isActive()) return running.status;
+        return running.left.isEmpty() ? context.getString(R.string.on) : context.getString(R.string.left, running.left);
+    }
+
     /** The time until the app turns off, or an empty text. */
     static String timeLeft() { return isOn() ? running.left : ""; }
 
     /** Called on the main thread after each change. Only the open app needs it. */
     static void setListener(Runnable changed) { listener = changed; }
 
-    static void turnOn(Context context) {
-        context.startForegroundService(new Intent(context, KeepAwakeService.class));
-    }
+    static void turnOn(Context context) { context.startForegroundService(turnOnIntent(context)); }
+
+    static Intent turnOnIntent(Context context) { return new Intent(context, KeepAwakeService.class); }
+
+    static Intent turnOffIntent(Context context) { return turnOnIntent(context).setAction(TURN_OFF); }
 
     static void turnOff() { if (isOn()) running.send(Core.QUIT_SELECTED, 0); }
 
     static void togglePauseOnBattery() { if (isOn()) running.send(Core.PAUSE_ON_BATTERY_TOGGLED, 0); }
+
+    static void togglePauseOnLowBattery() { if (isOn()) running.send(Core.PAUSE_ON_LOW_BATTERY_TOGGLED, 0); }
 
     static void setQuitMinutes(int minutes) { if (isOn()) running.send(Core.QUIT_AFTER_SELECTED, minutes); }
 
@@ -80,7 +94,7 @@ public final class KeepAwakeService extends Service {
             return START_NOT_STICKY;
         }
         Options options = new Options(this);
-        session = Core.start(options.pauseOnBattery());
+        session = Core.start(options.pauseOnBattery(), options.pauseOnLowBattery());
         running = this;
         showNotification();
         IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_ON);
@@ -88,6 +102,7 @@ public final class KeepAwakeService extends Service {
         filter.addAction(Intent.ACTION_USER_PRESENT);
         filter.addAction(Intent.ACTION_POWER_CONNECTED);
         filter.addAction(Intent.ACTION_POWER_DISCONNECTED);
+        filter.addAction(Intent.ACTION_SHUTDOWN);
         registerReceiver(changes, filter);
         send(Core.STARTED, 0);
         if (options.quitMinutes() != 0) send(Core.QUIT_AFTER_SELECTED, options.quitMinutes());
@@ -115,8 +130,9 @@ public final class KeepAwakeService extends Service {
 
     private void send(int code, long value) {
         if (session == 0) return;
+        Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         String reply = Core.deliver(session, code, value, SystemClock.uptimeMillis(), SystemClock.elapsedRealtime(),
-                isLocked(), plugged());
+                isLocked(), plugged(battery), percent(battery));
         String before = state + status + left;
         for (String line : reply.split("\n")) {
             int space = line.indexOf(' ');
@@ -135,6 +151,7 @@ public final class KeepAwakeService extends Service {
                     if (argument.equals("on")) handler.postDelayed(timer, TIMER_MS);
                     break;
                 case "pause_on_battery": new Options(this).setPauseOnBattery(argument.equals("true")); break;
+                case "pause_on_low_battery": new Options(this).setPauseOnLowBattery(argument.equals("true")); break;
                 case "state":
                     state = argument;
                     left = "";
@@ -169,10 +186,17 @@ public final class KeepAwakeService extends Service {
     }
 
     /** 1 on mains power, 0 on battery, -1 if unknown. */
-    private int plugged() {
-        Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+    private static int plugged(Intent battery) {
         int source = battery == null ? -1 : battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1);
         return source > 0 ? 1 : source;
+    }
+
+    /** -1 if unknown. */
+    private static int percent(Intent battery) {
+        if (battery == null) return -1;
+        int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+        int full = battery.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+        return level < 0 || full <= 0 ? -1 : level * 100 / full;
     }
 
     private void showNotification() {
@@ -182,8 +206,7 @@ public final class KeepAwakeService extends Service {
         getSystemService(NotificationManager.class).createNotificationChannel(channel);
         PendingIntent open = PendingIntent.getActivity(
                 this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent turnOff = PendingIntent.getService(this, 0,
-                new Intent(this, KeepAwakeService.class).setAction(TURN_OFF), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent turnOff = PendingIntent.getService(this, 0, turnOffIntent(this), PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder builder = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_eye)
                 .setColor(getColor(R.color.accent))
@@ -203,6 +226,7 @@ public final class KeepAwakeService extends Service {
 
     private void notifyChange() {
         KeepAwakeTile.refresh();
+        KeepAwakeWidget.refresh(this);
         if (listener != null) listener.run();
     }
 }

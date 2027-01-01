@@ -28,6 +28,8 @@ pub struct Snapshot {
     pub idle_ms: Option<u64> = .None
     pub screen: LockState = .Unknown
     pub power_source: PowerSource = .Unknown
+    /// `.None` if it was not read.
+    pub battery_percent: Option<u64> = .None
     /// Whether the computer has a lid that puts it to sleep.
     pub has_lid: bool = false
     /// Whether sleep is turned off for the whole system, by Bloodshot or by anything else.

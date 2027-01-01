@@ -19,6 +19,8 @@ pub struct Settings {
     pub interval_seconds: u64 = 300
     pub pause_when_locked: bool = true
     pub pause_on_battery: bool = false
+    /// Only the Android app offers it and saves it.
+    pub pause_on_low_battery: bool = false
 }
 
 /// The saved values as they were found. `.None` means missing or of the wrong type.

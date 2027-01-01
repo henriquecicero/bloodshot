@@ -8,11 +8,13 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-/** A new process is never on yet, so a raised timeout was left by one that was killed. */
+/** A new process is never on yet, so a raised timeout or a widget that says so was left by one that
+ * was killed. */
 public final class App extends Application {
     @Override public void onCreate() {
         super.onCreate();
         ScreenTimeout.release(this);
+        KeepAwakeWidget.refresh(this);
     }
 
     /** After a restart of the device or an update. Starting the process is all that is needed. */

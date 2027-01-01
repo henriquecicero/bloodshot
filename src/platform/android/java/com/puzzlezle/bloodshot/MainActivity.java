@@ -41,6 +41,9 @@ public final class MainActivity extends Activity {
         this.<Switch>findViewById(R.id.pause_on_battery).setOnCheckedChangeListener((view, checked) -> {
             if (checked != options.pauseOnBattery()) togglePauseOnBattery();
         });
+        this.<Switch>findViewById(R.id.pause_on_low_battery).setOnCheckedChangeListener((view, checked) -> {
+            if (checked != options.pauseOnLowBattery()) togglePauseOnLowBattery();
+        });
         findViewById(R.id.allow).setOnClickListener(view -> askForPermission());
         findViewById(R.id.quit_after).setOnClickListener(view -> chooseQuitAfter());
         findViewById(R.id.source).setOnClickListener(view -> open(SOURCE));
@@ -48,6 +51,9 @@ public final class MainActivity extends Activity {
         View addTile = findViewById(R.id.add_tile);
         addTile.setVisibility(Build.VERSION.SDK_INT >= 33 ? View.VISIBLE : View.GONE);
         addTile.setOnClickListener(view -> addTile());
+        View addWidget = findViewById(R.id.add_widget);
+        addWidget.setVisibility(KeepAwakeWidget.canAdd(this) ? View.VISIBLE : View.GONE);
+        addWidget.setOnClickListener(view -> KeepAwakeWidget.add(this));
         this.<TextView>findViewById(R.id.version).setText(getString(R.string.version, version()));
     }
 
@@ -55,6 +61,7 @@ public final class MainActivity extends Activity {
         super.onResume();
         // The permission may have come back after it was removed.
         if (!KeepAwakeService.isActive()) ScreenTimeout.release(this);
+        KeepAwakeWidget.refresh(this);
         KeepAwakeService.setListener(this::show);
         show();
     }
@@ -73,6 +80,7 @@ public final class MainActivity extends Activity {
                 left.isEmpty() ? status : status + "\n" + getString(R.string.turns_off_in, left));
         this.<Switch>findViewById(R.id.keep_awake).setChecked(on);
         this.<Switch>findViewById(R.id.pause_on_battery).setChecked(options.pauseOnBattery());
+        this.<Switch>findViewById(R.id.pause_on_low_battery).setChecked(options.pauseOnLowBattery());
         findViewById(R.id.permission).setVisibility(allowed ? View.GONE : View.VISIBLE);
         this.<TextView>findViewById(R.id.quit_after_value).setText(quitNames[quitIndex()]);
     }
@@ -95,6 +103,15 @@ public final class MainActivity extends Activity {
             KeepAwakeService.togglePauseOnBattery();
         } else {
             options.setPauseOnBattery(!options.pauseOnBattery());
+        }
+        show();
+    }
+
+    private void togglePauseOnLowBattery() {
+        if (KeepAwakeService.isOn()) {
+            KeepAwakeService.togglePauseOnLowBattery();
+        } else {
+            options.setPauseOnLowBattery(!options.pauseOnLowBattery());
         }
         show();
     }

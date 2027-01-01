@@ -28,7 +28,7 @@ public final class KeepAwakeTile extends TileService {
         Tile tile = getQsTile();
         if (tile == null) return;
         tile.setState(KeepAwakeService.isOn() ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
-        if (Build.VERSION.SDK_INT >= 29) tile.setSubtitle(subtitle());
+        if (Build.VERSION.SDK_INT >= 29) tile.setSubtitle(KeepAwakeService.summary(this));
         tile.updateTile();
     }
 
@@ -40,13 +40,6 @@ public final class KeepAwakeTile extends TileService {
         } else {
             unlockAndRun(this::openApp);
         }
-    }
-
-    private String subtitle() {
-        if (!KeepAwakeService.isOn()) return getString(R.string.off);
-        if (!KeepAwakeService.isActive()) return KeepAwakeService.status();
-        String left = KeepAwakeService.timeLeft();
-        return left.isEmpty() ? getString(R.string.on) : getString(R.string.left, left);
     }
 
     @SuppressWarnings("deprecation")

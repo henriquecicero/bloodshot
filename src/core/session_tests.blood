@@ -513,3 +513,22 @@ test "the charge limit, about, help and updates only open a window, in every sta
     let quitting = Session { state: .Quitting }
     assert step(mut quitting, .ChargeLimitSelected, ready(0, 0)) == []
 }
+
+fn at_charge(battery_percent: Option<u64>, power_source: PowerSource) -> Snapshot {
+    Snapshot { power_source, battery_percent, ..ready(0, 0) }
+}
+
+test "a low battery pauses the session until the charge rises or the charger is connected" {
+    let session = Session { settings: Settings { pause_on_low_battery: true } }
+    let _ = step(mut session, .Started, at_charge(.Some(16), .Battery))
+    assert session.state is .Active { .. }
+    let _ = step(mut session, .TimerFired, at_charge(.Some(15), .Battery))
+    assert session.state == .Paused { reason: .LowBattery }
+    let _ = step(mut session, .TimerFired, at_charge(.Some(15), .Mains))
+    assert session.state is .Active { .. }
+    let _ = step(mut session, .TimerFired, at_charge(.None, .Battery))
+    assert session.state is .Active { .. }
+    let _ = step(mut session, .TimerFired, at_charge(.Some(3), .Battery))
+    let _ = step(mut session, .PauseOnLowBatteryToggled, at_charge(.Some(3), .Battery))
+    assert !session.settings.pause_on_low_battery && session.state is .Active { .. }
+}

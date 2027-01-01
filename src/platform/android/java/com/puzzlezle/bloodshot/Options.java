@@ -16,6 +16,10 @@ final class Options {
 
     void setPauseOnBattery(boolean on) { saved.edit().putBoolean("pause_on_battery", on).apply(); }
 
+    boolean pauseOnLowBattery() { return saved.getBoolean("pause_on_low_battery", true); }
+
+    void setPauseOnLowBattery(boolean on) { saved.edit().putBoolean("pause_on_low_battery", on).apply(); }
+
     /** 0 means never. Applied each time the app is turned on. */
     int quitMinutes() { return saved.getInt("quit_minutes", 0); }
 

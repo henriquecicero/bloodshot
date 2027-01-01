@@ -51,6 +51,10 @@
         <LinearLayout style="@style/Card">
             <Switch android:id="@+id/keep_awake" style="@style/Row" android:text="@string/keep_awake"/>
             <Switch android:id="@+id/pause_on_battery" style="@style/Row" android:text="@string/pause_on_battery"/>
+            <Switch
+                android:id="@+id/pause_on_low_battery"
+                style="@style/Row"
+                android:text="@string/pause_on_low_battery"/>
             <LinearLayout android:id="@+id/quit_after" style="@style/Row" android:orientation="horizontal">
                 <TextView
                     android:layout_width="0dp"
@@ -73,6 +77,11 @@
                 android:id="@+id/add_tile"
                 style="@style/Row"
                 android:text="@string/add_tile"
+                android:textColor="@color/accent"/>
+            <TextView
+                android:id="@+id/add_widget"
+                style="@style/Row"
+                android:text="@string/add_widget"
                 android:textColor="@color/accent"/>
             <TextView
                 android:id="@+id/source"

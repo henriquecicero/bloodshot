@@ -10,7 +10,9 @@ const ANDROID_REJECTED: i32 = -1
 const ANDROID_TOO_LONG: i32 = -2
 
 @export("bloodshot_android_start")
-pub fn android_start(pause_on_battery: bool) -> u64 { std.hot.box_new(android_session(pause_on_battery)) }
+priv fn android_start(pause_on_battery: bool, pause_on_low_battery: bool) -> u64 {
+    std.hot.box_new(android_session(pause_on_battery, pause_on_low_battery))
+}
 
 @export("bloodshot_android_end")
 pub fn android_end(session: u64) { let _ = std.hot.try_box_drop<Session>(session) }
@@ -25,13 +27,14 @@ pub fn android_deliver(
     continuous_ms: u64,
     locked: bool,
     plugged: i32,
+    percent: i32,
     mut out: [u8],
 ) -> i32 {
     match android_event(code, value) {
         .Some(event) => match std.hot.try_box_claim<Session>(session) {
             .Claimed { value: claimed } => {
                 let current = claimed
-                let now = android_snapshot(now_ms, continuous_ms, locked, plugged)
+                let now = android_snapshot(now_ms, continuous_ms, locked, plugged, percent)
                 let effects = step(mut current, event, now)
                 let reply = android_reply(effects, current, now)
                 std.hot.box_put(session, current)
