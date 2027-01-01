@@ -35,7 +35,7 @@ Everything runs locally and stops when the process ends, except the closed lid o
 | F01 | Tray icon with a menu; no Dock or taskbar entry | MVP |
 | F02 | Main switch, saved between runs | MVP |
 | F03 | Interval from 5 seconds to 24 hours | MVP |
-| F04 | Run always, or only after the user has been idle | MVP |
+| F04 | Send input only after the user has been idle for the whole interval | MVP |
 | F05 | Standard mode: a short burst of pointer movement | MVP |
 | F06 | Zen mode: power request only, no input | MVP |
 | F07 | Click mode: left click at the current position | Full |
@@ -143,7 +143,6 @@ Stage G0 must prove this design, including whether the session type meets the re
 | `enabled` | Main switch | true |
 | `interval_seconds` | 5 to 86,400 | 300 |
 | `mode` | `Standard`, `Zen` or `Click` | `Zen` on the first run, then the last one chosen |
-| `only_when_idle` | Boolean | true |
 | `distance_scale` | Finite number, 0 to 20 | 2 |
 | `show_overlay` | Boolean | true, once available |
 | `conditions` | CPU, disk, apps, media | All off; CPU threshold 20% |
@@ -168,11 +167,9 @@ Stage G0 must prove this design, including whether the session type meets the re
 | State | Meaning |
 |---|---|
 | `Disabled` | Main switch off |
-| `WaitingForIdle` | Eligible, waiting for the user to be idle long enough |
-| `WaitingForInterval` | Eligible, waiting for the next cycle time |
 | `WaitingForCondition` | Conditions are on and none is met |
 | `Paused(reason)` | An exclusion applies or the session is unavailable |
-| `Active(mode)` | Keeping the computer awake; the power request is held |
+| `Active(mode)` | Keeping the computer awake; the power request is held, also while waiting for the user to be idle or for the next cycle |
 | `PermissionRequired` | The mode needs a permission the user has not granted |
 | `Unsupported(reason)` | The mode cannot work on this system |
 | `Error(code)` | A failure prevents correct operation |
@@ -183,7 +180,7 @@ Timed quit is a separate field, not a state.
 These must always hold:
 
 - At most one input sequence and one power request exist at a time.
-- The power request is held whenever the main switch is on and nothing pauses the app. `only_when_idle` delays only the input: otherwise the display could turn off before the interval ends.
+- The power request is held whenever the main switch is on and nothing pauses the app. Waiting for the user to be idle delays only the input: otherwise the display could turn off before the interval ends.
 - No input is sent by a cancelled sequence.
 - Every button down gets an attempted button up.
 
@@ -200,38 +197,34 @@ can_run       = enabled AND mode supported AND permission granted
                 AND conditions_ok AND NOT blocked
 user_returned = idle_time < (now - last_cycle_start) - 0.4 s
 
-if quit deadline passed:                       clean up and quit
-else if NOT can_run:                           leave Active, show the reason
-else if a mouse button is held:
-    if only_when_idle:                         leave Active, WaitingForIdle
-    else:                                      send no input, keep the current state
-else if active AND only_when_idle
-        AND user_returned:                     leave Active, WaitingForIdle
-else if NOT active AND only_when_idle
-        AND idle_time < interval:              WaitingForIdle
-else if now >= next_cycle:                     run a cycle
-else if active:                                stay Active
-else:                                          WaitingForInterval
+if quit deadline passed:       clean up and quit
+else if NOT can_run:           leave Active, show the reason
+else:                          enter or stay in Active
+    if user_returned:          user_away = false
+    if idle_time >= interval:  user_away = true
+    if the mode sends input AND user_away AND now >= next_cycle
+       AND no mouse button is held:
+                               run a cycle
 
+enter Active: hold the power request, user_away = false
 leave Active: cancel the sequence, release the power request, update the tray
-run a cycle:  hold the power request, send the mode's input, last_cycle_start = now,
-              next_cycle = now + interval, enter Active
+run a cycle:  send the mode's input, last_cycle_start = now, next_cycle = now + interval
 ```
 
 - Conditions combine with OR. Exclusions always win over conditions.
-- Only sources used by an enabled rule are queried.
+- A source that is costly or may need a permission, such as media or the list of apps, is queried only while an enabled rule uses it. The others are read in every mode.
 - An unknown condition does not count as met, but another condition can still be. An unknown exclusion pauses the app and says why.
 - `pause_when_locked` also covers a session that is inactive because another user is in front.
 - "Unknown" means a failed read. A computer without a battery is on AC power, not unknown. A UPS that has taken over counts as a battery.
 - An exclusion the system cannot support is shown as unavailable and counts as off.
-- The idle interval is required to enter `Active`, not to stay in it: synthetic input can reset the system's idle counter.
+- `user_away` is kept between cycles instead of reading the idle time alone: synthetic input can reset the system's idle counter.
 - `next_cycle` starts as already due and survives leaving `Active`, so an exclusion that flickers cannot trigger early cycles.
-- If `can_detect_idle` is false, `only_when_idle` is unavailable. The user must explicitly choose to run without it.
+- There is no option to send input while the user is active: the display stays on in every mode anyway, and the user's own input already counts as activity. This works on macOS, where the idle time can be read. It may not work on other systems, so it has to be evaluated on each one (section 15). Where `can_detect_idle` is false, Standard and Click are unavailable and Zen still works.
 
 ### 5.2 Timing
 
 - Cycles use a monotonic clock. Changing the time or time zone has no effect.
-- Sensitive state is checked about every 250 ms while enabled. CPU, disks and apps refresh at most every 4 s, and notifications are preferred where they exist.
+- The state is checked every second while enabled, and again before each movement, so a lock or a held mouse button stops the input at once. CPU, disks and apps refresh at most every 4 s, and notifications are preferred where they exist.
 - After sleep, at most one cycle runs, using a fresh snapshot. Missed cycles are not made up.
 - Nothing polls at high frequency while the app is disabled.
 
@@ -245,7 +238,7 @@ The 0.4 s window in `user_returned` is an approximation: it can miss real activi
 
 ## 6. Modes
 
-All modes hold the power request while `Active`. If it fails in Standard or Click, input continues and the tray reports partial protection. In Zen, it is an error.
+All modes hold the power request while `Active`. If it fails, the app stops and shows an error in every mode, instead of sending input without keeping the display on. Turning the main switch off and on tries again.
 
 ### 6.1 Standard
 
@@ -349,7 +342,7 @@ Two separate questions decide what works: the display server (X11 or Wayland) an
 |---|---|---|
 | Zen | Supported | Supported where the portal or ScreenSaver service exists |
 | Standard and Click | Supported | Only where the remote desktop portal exists and the user agrees |
-| Only when idle | Supported | Depends on the desktop |
+| Idle time, which Standard and Click need | Supported | Depends on the desktop |
 | Front app | Supported | Generally unavailable |
 | Overlay | Supported | Position cannot be controlled in general |
 
@@ -461,9 +454,9 @@ These tests use a simulated clock, simulated snapshots, a fixed random sequence 
 | All conditions false | No action, no power request |
 | Enabled exclusion unknown | Paused, with a reason |
 | Exclusion turns on and off before the next cycle | No early cycle |
-| Idle counter reset by synthetic input | Stays `Active` |
-| User returns during a session | `WaitingForIdle`, power request released |
-| Button held, not idle-only, `Active` | No input; power request kept |
+| Idle counter reset by synthetic input | The next cycle still runs on time |
+| User returns during a session | No input until a whole idle interval passes again; power request kept |
+| Button held, `Active` | No input; power request kept |
 | Timer fires exactly at the deadline | One cycle |
 | Timer several intervals late | One cycle |
 | Settings changed during a burst | Old sequence cancelled |
@@ -510,7 +503,7 @@ These are goals, not measurements.
 3. Settings window: Blood's `ui` package or native controls.
 4. Whether to pay for macOS notarization and Windows code signing.
 5. Linux distributions and desktop versions to test.
-6. Differences from sections 5 and 6 to settle in G2: a failed power request stops Standard too, instead of continuing with partial protection; the state is checked every second, not every 250 ms; and every source is read in every mode.
+6. Idle time on Linux and Windows: evaluate on each system, and on each supported Linux desktop, whether it can be read reliably and whether synthetic input resets it. If it can't, decide there whether Standard needs an option to send input all the time.
 
 ## 16. References
 
