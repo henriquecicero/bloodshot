@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 Henrique Cícero -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="app_name">Bloodshot</string>
+    <string name="keep_awake">Keep Screen On</string>
+    <string name="pause_on_battery">Pause on Battery Power</string>
+    <string name="quit_after">Turn Off After</string>
+    <string name="permission_text">Permission is required to appear on top of other apps. An invisible window of one pixel keeps the screen on. Nothing on the screen is read.</string>
+    <string name="allow">Allow</string>
+    <string name="add_tile">Add to Quick Settings</string>
+    <string name="help">The screen stays on while the device is unlocked. The power button and the lock screen work as usual, and Bloodshot pauses until the device is unlocked again.\n\nA screen that stays on uses more battery. A still image on the screen for many hours can leave a mark on some displays.</string>
+    <string name="source">Source Code</string>
+    <string name="releases">Releases</string>
+    <string name="version">Version %s. Written in Blood.</string>
+    <string name="channel">Status</string>
+    <string name="turn_off">Turn Off</string>
+    <string name="turns_off_in">Turns off in %s</string>
+    <string name="left">%s left</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+</resources>

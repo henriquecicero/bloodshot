@@ -46,6 +46,13 @@ cd bloodshot
 open dist/Bloodshot.app
 ```
 
+An Android version, for arm64 devices with Android 9 or later, can also be built. It has no release yet. The build requires JDK 17 and the Android SDK with the platform, build tools and NDK named in the script:
+
+```sh
+./scripts/build-android-app.sh
+adb install dist/Bloodshot.apk
+```
+
 macOS ties the Standard mode's permission to the app's signature. To keep the permission between builds, run `./scripts/create-signing-certificate.sh` once before building.
 
 To check changes:
@@ -56,7 +63,7 @@ blood test
 blood lint
 ```
 
-The app is written in Blood, and the parts that talk to macOS are in Objective-C. The design is in the [specification](docs/spec.md), which also covers what is planned for Linux and Windows.
+The app is written in Blood. The parts that talk to macOS are in Objective-C, and those that talk to Android are in Java and C. The design is in the [specification](docs/spec.md), which also covers what is planned for Linux and Windows.
 
 ## License
 

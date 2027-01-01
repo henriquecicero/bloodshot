@@ -1,0 +1,55 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace bloodshot
+
+// The functions that `jni.c` calls, always from the main thread. They are built only for Android, by
+// `scripts/build-android-app.sh`. 0 means that Blood trapped, so no function returns it on success.
+
+const ANDROID_REJECTED: i32 = -1
+const ANDROID_TOO_LONG: i32 = -2
+
+@export("bloodshot_android_start")
+pub fn android_start(pause_on_battery: bool) -> u64 { std.hot.box_new(android_session(pause_on_battery)) }
+
+@export("bloodshot_android_end")
+pub fn android_end(session: u64) { let _ = std.hot.try_box_drop<Session>(session) }
+
+/// Writes the reply to `out` and returns its length.
+@export("bloodshot_android_deliver")
+pub fn android_deliver(
+    session: u64,
+    code: i32,
+    value: u64,
+    now_ms: u64,
+    continuous_ms: u64,
+    locked: bool,
+    plugged: i32,
+    mut out: [u8],
+) -> i32 {
+    match android_event(code, value) {
+        .Some(event) => match std.hot.try_box_claim<Session>(session) {
+            .Claimed { value: claimed } => {
+                let current = claimed
+                let now = android_snapshot(now_ms, continuous_ms, locked, plugged)
+                let effects = step(mut current, event, now)
+                let reply = android_reply(effects, current, now)
+                std.hot.box_put(session, current)
+                write_text(reply, mut out)
+            }
+            _ => ANDROID_REJECTED
+        }
+        .None => ANDROID_REJECTED
+    }
+}
+
+@export("bloodshot_android_quit_choices")
+pub fn android_quit_choices_read(mut out: [u8]) -> i32 { write_text(android_quit_choices(), mut out) }
+
+fn write_text(text: str, mut out: [u8]) -> i32 {
+    let bytes = std.bytes.of_str(text)
+    if bytes.len() > out.len { return ANDROID_TOO_LONG }
+    let i: u64 = 0
+    while i < bytes.len() { out[i] = bytes[i]; i += 1 }
+    bytes.len().to_i32()
+}

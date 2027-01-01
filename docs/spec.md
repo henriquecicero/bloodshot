@@ -12,7 +12,7 @@ Bloodshot is a tray app that keeps a computer awake. It can hold a power request
 | macOS 15 or later, Apple Silicon | First release |
 | Linux x86-64 and arm64, glibc 2.27 or later | Second release |
 | Windows 10 and 11, x86-64 | Third release |
-| Android 9 or later, arm64 | Later, Zen mode only (section 11) |
+| Android 9 or later, arm64 | Zen mode only; working, not released (section 11) |
 | iOS | Not planned: an app cannot keep the screen on from the background |
 | FreeBSD, NetBSD, OpenBSD | Not planned: Blood has no BSD target |
 
@@ -72,6 +72,7 @@ Everything runs locally and stops when the process ends, except the closed lid o
 | `src/platform/macos/` | macOS adapter and its Objective-C bridge |
 | `src/platform/linux/` | Linux adapter: shared parts, `x11/` and `wayland/` |
 | `src/platform/windows/` | Windows adapter and its C bridge |
+| `src/platform/android/` | Android adapter, its C glue and the Java app |
 | `resources/`, `scripts/` | Icons, help, packaging |
 
 Tests live next to the code in `*_tests.blood` files. The layout is a proposal, to be adjusted to what the pinned compiler expects.
@@ -406,16 +407,35 @@ Bloodshot is distributed under GPL-3.0-or-later. Its behavior is based on Jiggle
 
 Main differences from the original: it runs on several systems, CPU usage covers all processors, unknown exclusions pause the app, timed quit counts sleep and does not wait for menus, and the overlay position is always restored.
 
-## 11. Android, later
+## 11. Android
 
-Android would be a separate app that shares `src/core`. The scope is Zen only: a Quick Settings tile that keeps the screen on, with timed quit and pause on battery.
+The Android app shares `src/core` and covers Zen only: a Quick Settings tile and a small screen that keep the display on, with timed quit and pause on battery. Pointer movement and clicks are out of scope: they would need an accessibility service, which Google Play restricts. The lid option does not apply.
 
-- The tile and the app's lifecycle need a small Kotlin or Java layer.
-- Keeping the screen on over other apps needs a permission the user grants.
-- Pointer movement and clicks are out of scope: they would need an accessibility service, which Google Play restricts.
-- Distribution would be through GitHub Releases or F-Droid.
+### 11.1 Structure
 
-Nothing is built for Android now. The preparation is limited to the rules in section 3.1.
+- **Separate package:** `scripts/build-android-app.sh` copies the core and the adapter into a temporary Blood package. A single package cannot hold both, because the macOS bridge has no Android counterpart to link against.
+- **Direction of the calls:** Java delivers each event with its readings, and the adapter returns the effects as lines of text. Blood never calls Java. All calls run on the main thread.
+- **Session:** it lasts from turning the app on to turning it off. Only the options are saved.
+- **Java layer:** the service carries out the effects, and the tile and the screen only send events. There are no dependencies and no Gradle project.
+
+### 11.2 Behavior
+
+- **Keeping the screen on:** an invisible window of one pixel, over the other apps, holds the screen. It requires the permission to appear on top of other apps, which the user grants in the system settings.
+- **Why not a wake lock:** it needs no permission from the user, but Samsung's Android 13 marked it as abuse after 9 seconds and let the screen turn off.
+- **Lock screen:** the app always pauses while the device is locked or the screen is off. The power button works as usual.
+- **Permission removed while on:** the app reports the error and holds nothing.
+- **Notification:** Android requires one while the service runs. It shows the status and has a button to turn the app off.
+- **Restart:** the app stays off after a restart of the device, or if the system ends it.
+
+### 11.3 Results
+
+Checked on 1 January 2027 on a Galaxy A12 (Android 12), a Galaxy Tab S7 (Android 13) and a Galaxy A36 (Android 17), with a screen timeout of 15 seconds: the screen stays on, both pauses, the tile, the start of timed quit, the removed permission, the power button and the button in the notification. An earlier test app held the screen of the A12 for 5 minutes in the same way.
+
+Not checked yet: resuming after the device is unlocked, Android 9 to 11, devices of other makers, hours of continuous use, the end of a timed quit on a device, a request to turn on from the lock screen, the **Add to Quick Settings** button, and the permission for a package installed from a file: recent versions of Android may block it until it is allowed in the app's system page. The tests installed the app with `adb`.
+
+### 11.4 Distribution
+
+Distribution would be through GitHub Releases or F-Droid. `scripts/build-android-app.sh` builds `dist/Bloodshot.apk` for local use only, signed with the debug key that Android tools share. A release needs a key of its own: later versions must be signed with the same one.
 
 ## 12. Stages
 
@@ -428,7 +448,7 @@ Nothing is built for Android now. The preparation is limited to the rules in sec
 | R2: Linux release | MVP on X11 and Wayland | Section 13 passes on GNOME and KDE |
 | R3: Windows release | MVP on Windows | Section 13 passes on Windows 10 and 11 |
 | G3: full features | Click, all conditions, front app, overlay, start at login, settings window, pointer distance | Each feature is tested, or marked unavailable, per system |
-| Later | Android | Decided after R3 |
+| A1: Android release | Zen, tile, timed quit, pause on battery | The checks of section 11.3 pass on the signed package |
 
 G0 checks, per system:
 

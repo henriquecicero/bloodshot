@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 Henrique Cícero -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <color name="accent">#c4141a</color>
+    <color name="window">#f6f4f3</color>
+    <color name="card">#ffffff</color>
+</resources>

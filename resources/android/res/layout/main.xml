@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 Henrique Cícero -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <ImageView
+            android:layout_width="96dp"
+            android:layout_height="96dp"
+            android:layout_gravity="center_horizontal"
+            android:importantForAccessibility="no"
+            android:src="@mipmap/ic_launcher"/>
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:text="@string/app_name"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="26sp"
+            android:textStyle="bold"/>
+        <TextView
+            android:id="@+id/status"
+            style="@style/Note"
+            android:layout_marginTop="4dp"
+            android:accessibilityLiveRegion="polite"
+            android:gravity="center"
+            android:minLines="2"/>
+
+        <LinearLayout android:id="@+id/permission" style="@style/Card" android:visibility="gone">
+            <TextView
+                style="@style/Note"
+                android:paddingStart="20dp"
+                android:paddingTop="16dp"
+                android:paddingEnd="20dp"
+                android:text="@string/permission_text"/>
+            <TextView
+                android:id="@+id/allow"
+                style="@style/Row"
+                android:text="@string/allow"
+                android:textColor="@color/accent"/>
+        </LinearLayout>
+
+        <LinearLayout style="@style/Card">
+            <Switch android:id="@+id/keep_awake" style="@style/Row" android:text="@string/keep_awake"/>
+            <Switch android:id="@+id/pause_on_battery" style="@style/Row" android:text="@string/pause_on_battery"/>
+            <LinearLayout android:id="@+id/quit_after" style="@style/Row" android:orientation="horizontal">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/quit_after"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="17sp"/>
+                <TextView
+                    android:id="@+id/quit_after_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/accent"
+                    android:textSize="17sp"/>
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout style="@style/Card">
+            <TextView
+                android:id="@+id/add_tile"
+                style="@style/Row"
+                android:text="@string/add_tile"
+                android:textColor="@color/accent"/>
+            <TextView
+                android:id="@+id/source"
+                style="@style/Row"
+                android:text="@string/source"
+                android:textColor="@color/accent"/>
+            <TextView
+                android:id="@+id/releases"
+                style="@style/Row"
+                android:text="@string/releases"
+                android:textColor="@color/accent"/>
+        </LinearLayout>
+
+        <TextView style="@style/Note" android:layout_marginTop="24dp" android:text="@string/help"/>
+        <TextView android:id="@+id/version" style="@style/Note" android:layout_marginTop="16dp"/>
+    </LinearLayout>
+</ScrollView>

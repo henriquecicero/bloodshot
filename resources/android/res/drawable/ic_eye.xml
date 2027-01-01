@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 Henrique Cícero -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The eye of resources/icon/app-icon.svg in one color. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="720"
+    android:viewportHeight="720">
+    <group android:translateX="-131" android:translateY="-130">
+        <path
+            android:fillColor="#fff"
+            android:pathData="M153 457.6L185.6 484.8C294.4 430.4 397.8 370.6 501.1 329.8C609.9 291.7 735 302.6 830.2 351.5C713.3 327 615.4 332.5 512 367.8C403.2 408.6 294.4 473.9 196.5 525.6Z"
+            android:strokeColor="#fff"
+            android:strokeWidth="14"
+            android:strokeLineJoin="round"/>
+        <path
+            android:pathData="M278.1 585.4C359.7 425 566.4 414.1 765 457.6C756.8 517.4 724.2 571.8 683.4 604.5C637.1 688.8 430.4 683.4 299.8 631.7C289 620.8 280.8 604.5 278.1 585.4Z"
+            android:strokeColor="#fff"
+            android:strokeWidth="40"
+            android:strokeLineJoin="round"/>
+        <path
+            android:fillColor="#fff"
+            android:pathData="M422 548a90 90 0 1 0 180 0a90 90 0 1 0 -180 0Z"/>
+    </group>
+</vector>

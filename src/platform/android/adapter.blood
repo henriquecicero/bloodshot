@@ -1,0 +1,88 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace bloodshot
+
+// The Android app has no callbacks into native code. Java delivers an event together with the readings,
+// and gets back the effects as lines of text. A session lasts from turning the app on to turning it off.
+
+/// Keep these codes in step with `Core.java`. Only timed quit uses the value.
+fn android_event(code: i32, value: u64) -> Option<Event> {
+    match code {
+        1 => .Some(.Started)
+        2 => .Some(.TimerFired)
+        3 => .Some(.QuitSelected)
+        4 => .Some(.PauseOnBatteryToggled)
+        5 => .Some(.QuitAfterSelected { minutes: value })
+        6 => .Some(.PowerFailed)
+        _ => .None
+    }
+}
+
+/// The screen cannot be kept on over the lock screen, so the pause for it is always on.
+fn android_session(pause_on_battery: bool) -> Session {
+    Session { settings: Settings { pause_when_locked: true, pause_on_battery } }
+}
+
+/// `plugged` is 1 on mains power, 0 on battery, and anything else if the reading failed.
+fn android_snapshot(now_ms: u64, continuous_ms: u64, locked: bool, plugged: i32) -> Snapshot {
+    Snapshot {
+        now_ms,
+        continuous_ms,
+        screen: if locked { .Locked } else { .Unlocked },
+        power_source: match plugged { 0 => .Battery, 1 => .Mains, _ => .Unknown },
+    }
+}
+
+/// One effect per line, in order. The first line is always `ok`, so a reply is never empty.
+fn android_reply(effects: Vec<Effect>, session: Session, now: Snapshot) -> str {
+    let reply = "ok\n"
+    for effect in effects {
+        let line = match effect {
+            .AcquirePower => "hold\n"
+            .ReleasePower => "release\n"
+            .StartTimer => "timer on\n"
+            .StopTimer => "timer off\n"
+            .SaveSettings { settings } => "pause_on_battery ${settings.pause_on_battery}\n"
+            .UpdateTray { .. } => android_view(session, now)
+            .StopApp => "stop\n"
+            // Nothing below can happen: no event of Android leads to it.
+            .StartBurstTimer => ""
+            .StopBurstTimer => ""
+            .MovePointer { .. } => ""
+            .ExplainPermission => ""
+            .PreventLidSleep => ""
+            .AllowLidSleep => ""
+            .ResetLidSleep => ""
+            .OpenBatterySettings => ""
+            .ShowAbout => ""
+            .OpenHelp => ""
+            .CheckForUpdates => ""
+            .AskQuitDate => ""
+        }
+        reply = "$reply$line"
+    }
+    reply
+}
+
+/// What the notification, the tile and the app show. `left` is only there with timed quit.
+fn android_view(session: Session, now: Snapshot) -> str {
+    let view = match session.state {
+        .Active { .. } => "state active\nstatus Keeping the screen on\n"
+        .Paused { reason } => "state paused\nstatus Paused: ${pause_text(reason)}\n"
+        .Error => "state error\nstatus Could not keep the screen on\n"
+        .Disabled => "state off\nstatus Off\n"
+        .Quitting => "state off\nstatus Off\n"
+    }
+    match session.quit {
+        .Some(quit) => "${view}left ${time_left_text(seconds_left(quit, now))}\n"
+        .None => view
+    }
+}
+
+/// The choices for timed quit, one per line: the minutes, a space and the name.
+fn android_quit_choices() -> str {
+    let choices = "0 Never\n"
+    for minutes in QUIT_PRESETS { choices = "$choices$minutes ${interval_text(minutes * 60)}\n" }
+    choices
+}

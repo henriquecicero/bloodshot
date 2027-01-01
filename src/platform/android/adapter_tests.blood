@@ -1,0 +1,62 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace bloodshot
+
+const MINUTE_MS: u64 = 60_000
+
+fn android_send(mut session: Session, code: i32, value: u64, now: Snapshot) -> str {
+    match android_event(code, value) {
+        .Some(event) => { let effects = step(mut session, event, now); android_reply(effects, session, now) }
+        .None => "rejected"
+    }
+}
+
+test "turning the app on holds the screen, and turning it off releases it" {
+    let session = android_session(false)
+    let now = android_snapshot(1000, 1000, false, 1)
+    assert android_send(mut session, 1, 0, now)
+        == "ok\nhold\ntimer on\nstate active\nstatus Keeping the screen on\n"
+    let off = android_send(mut session, 3, 0, now)
+    assert off.contains("release\n") && off.ends_with("stop\n")
+}
+
+test "the lock screen pauses it, and unlocking resumes it" {
+    let session = android_session(false)
+    let _ = android_send(mut session, 1, 0, android_snapshot(0, 0, false, 0))
+    assert android_send(mut session, 2, 0, android_snapshot(1000, 1000, true, 0))
+        == "ok\nrelease\nstate paused\nstatus Paused: the screen is locked\n"
+    assert android_send(mut session, 2, 0, android_snapshot(2000, 2000, false, 0))
+        == "ok\nhold\nstate active\nstatus Keeping the screen on\n"
+}
+
+test "the battery pauses it only with the option on" {
+    let on_battery = android_snapshot(0, 0, false, 0)
+    let session = android_session(false)
+    assert android_send(mut session, 1, 0, on_battery).contains("hold\n")
+    assert android_send(mut session, 4, 0, on_battery)
+        == "ok\npause_on_battery true\nrelease\nstate paused\nstatus Paused: on battery power\n"
+    assert android_send(mut session, 2, 0, android_snapshot(0, 0, false, -1))
+        .contains("Paused: could not read the power source")
+}
+
+test "timed quit shows the time left, then stops the app" {
+    let session = android_session(false)
+    let _ = android_send(mut session, 1, 0, android_snapshot(0, 0, false, 1))
+    assert android_send(mut session, 5, 30, android_snapshot(0, 0, false, 1)).ends_with("left 30 min\n")
+    let due = android_send(mut session, 2, 0, android_snapshot(1000, 30 * MINUTE_MS, false, 1))
+    assert due == "ok\ntimer off\nrelease\nstop\n"
+}
+
+test "a refused overlay ends in the error state" {
+    let session = android_session(false)
+    let now = android_snapshot(0, 0, false, 1)
+    let _ = android_send(mut session, 1, 0, now)
+    assert android_send(mut session, 6, 0, now) == "ok\ntimer off\nstate error\nstatus Could not keep the screen on\n"
+}
+
+test "unknown events of Android are rejected, and the choices start with never" {
+    let session = android_session(false)
+    assert android_send(mut session, 99, 0, Snapshot {}) == "rejected"
+    assert android_quit_choices() == "0 Never\n30 30 minutes\n60 1 hour\n120 2 hours\n240 4 hours\n480 8 hours\n"
+}

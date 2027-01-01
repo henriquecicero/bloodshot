@@ -4,6 +4,8 @@ Package {
     entry: "bloodshot.main"
     src: "src"
     toolchain: "0.0.28"
+    // A package of its own, made by scripts/build-android-app.sh.
+    unloaded: ["src/platform/android/**"]
     ffi: Ffi {
         symbols: [
             "bloodshot_about_show"
