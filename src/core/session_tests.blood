@@ -434,12 +434,42 @@ test "a new run cleans up a lid request that is no longer in force" {
     assert session.lid == .Released
 }
 
-test "pauses leave the lid setting on" {
+test "a locked screen pauses, but leaves the lid setting on" {
     let session = lid_on()
-    session.settings.pause_on_battery = true
-    let effects = step(mut session, .TimerFired, Snapshot { power_source: .Battery, ..laptop(true) })
-    assert session.state is .Paused { .. } && session.lid == .On
+    let effects = step(mut session, .TimerFired, Snapshot { screen: .Locked, ..laptop(true) })
+    assert session.state == .Paused { reason: .ScreenLocked } && session.lid == .On
     assert count(effects, .AllowLidSleep) == 0
+}
+
+test "the battery pause waits while the lid setting is on" {
+    for power_source in [PowerSource.Battery, .Unknown] {
+        let session = active(.Zen)
+        session.settings.pause_on_battery = true
+        let on_battery = Snapshot { power_source, ..laptop(false) }
+        let _ = step(mut session, .TimerFired, on_battery)
+        assert session.state is .Paused { .. }
+
+        // Asking for the password is not enough.
+        let _ = step(mut session, .LidToggled, on_battery)
+        let _ = step(mut session, .TimerFired, on_battery)
+        assert session.state is .Paused { .. }
+
+        let kept_awake = Snapshot { power_source, ..laptop(true) }
+        let _ = step(mut session, .LidChanged, kept_awake)
+        assert count(step(mut session, .TimerFired, kept_awake), .AcquirePower) == 1
+        assert session.state is .Active { .. }
+
+        let _ = step(mut session, .LidToggled, kept_awake)
+        assert count(step(mut session, .TimerFired, on_battery), .ReleasePower) == 1
+        assert session.state is .Paused { .. }
+    }
+}
+
+test "a new run with the lid setting on doesn't pause on battery" {
+    let session = Session { settings: Settings { pause_on_battery: true } }
+    let left_on = Snapshot { power_source: .Battery, lid_requested: true, ..laptop(true) }
+    assert count(step(mut session, .Started, left_on), .AcquirePower) == 1
+    assert session.state is .Active { .. }
 }
 
 test "sleep turned off by something else is shown, and undone only when asked" {

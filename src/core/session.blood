@@ -80,7 +80,7 @@ pub enum LidState { Released, TurningOn, On, TurningOff, Failed }
 pub struct Session {
     pub state: State = .Disabled
     pub settings: Settings = Settings {}
-    /// Independent of the pauses. It ends with the main switch, but not when the app quits.
+    /// No pause ends it. It ends with the main switch, but not when the app quits.
     pub lid: LidState = .Released
     pub quit: Option<TimedQuit> = .None
     /// Whether the user has been idle for a whole interval and hasn't returned since.
@@ -209,7 +209,7 @@ fn apply_settings(mut session: Session, now: Snapshot) -> Vec<Effect> {
 /// If `AcquirePower` fails, the effects after it are dropped, so it comes before the timer.
 fn activate(mut session: Session, now: Snapshot) -> Vec<Effect> {
     let effects: Vec<Effect> = []
-    if pause_reason(session.settings, now) is .Some(reason) {
+    if pause_reason(session, now) is .Some(reason) {
         session.state = .Paused { reason }
     } else {
         effects.append_move(hold_power(mut session, now))
@@ -229,7 +229,7 @@ fn hold_power(mut session: Session, now: Snapshot) -> Vec<Effect> {
 fn pause_or_resume(mut session: Session, now: Snapshot) -> Vec<Effect> {
     if !is_running(session) { return [] }
     let was_active = session.state is .Active { .. }
-    if pause_reason(session.settings, now) is .Some(reason) {
+    if pause_reason(session, now) is .Some(reason) {
         let effects = cancel_burst(mut session)
         if was_active { effects.push(.ReleasePower) }
         session.state = .Paused { reason }
@@ -261,9 +261,10 @@ fn is_running(session: Session) -> bool {
 }
 
 /// Why the settings pause the app right now. A failed reading pauses it too, but only if the setting
-/// that needs it is on.
-fn pause_reason(settings: Settings, now: Snapshot) -> Option<PauseReason> {
-    if settings.pause_when_locked {
+/// that needs it is on. The lid setting is a request to go on working on battery, so it wins over the
+/// battery pause.
+fn pause_reason(session: Session, now: Snapshot) -> Option<PauseReason> {
+    if session.settings.pause_when_locked {
         match now.screen {
             .Locked => return .Some(.ScreenLocked)
             .Inactive => return .Some(.SessionInactive)
@@ -271,7 +272,7 @@ fn pause_reason(settings: Settings, now: Snapshot) -> Option<PauseReason> {
             .Unlocked => {}
         }
     }
-    if settings.pause_on_battery {
+    if session.settings.pause_on_battery && session.lid != .On {
         match now.power_source {
             .Battery => return .Some(.OnBattery)
             .Unknown => return .Some(.PowerSourceUnknown)
@@ -378,7 +379,7 @@ fn next_move(mut session: Session, now: Snapshot) -> Vec<Effect> {
 
 fn can_send_input(session: Session, now: Snapshot) -> bool {
     session.state is .Active { .. } && session.settings.mode == .Standard && now.can_move_pointer
-        && now.screen == .Unlocked && !now.button_held && pause_reason(session.settings, now) == .None
+        && now.screen == .Unlocked && !now.button_held && pause_reason(session, now) == .None
 }
 
 fn update_tray(session: Session, now: Snapshot) -> Effect {

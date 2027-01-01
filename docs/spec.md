@@ -285,7 +285,7 @@ F18 turns off sleep for the whole system, not only for a closed lid.
 - It is off until the user chooses it, and needs an administrator's password each time it is turned on. Turning it off needs none.
 - It ends when the user turns it off or turns the main switch off, and when timed quit ends the app: a chosen end means that the computer may sleep again. Quitting by hand leaves it on, and so does a crash. The next run shows it checked and can turn it off without a password.
 - While the app is closed, nothing on the screen shows that the computer will not sleep. The password dialog says that quitting does not turn it off.
-- Pauses do not end it: a closed computer that must keep working on battery is its main use. The password dialog warns about heat and battery use.
+- No pause ends it: a closed computer that must keep working on battery is its main use. For the same reason, `pause_on_battery` has no effect while it is on. `pause_when_locked` still applies, to the display and the pointer only. The password dialog warns about heat and battery use.
 - The menu shows the system's own setting. When something else turned sleep off, Bloodshot leaves it alone unless the user chooses the item, which then asks for the password to turn sleep back on.
 - It is unavailable on a computer without a lid.
 
