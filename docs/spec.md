@@ -429,9 +429,9 @@ The Android app shares `src/core` and covers Zen only: a Quick Settings tile and
 
 ### 11.3 Results
 
-Checked on 1 January 2027 on a Galaxy A12 (Android 12), a Galaxy Tab S7 (Android 13) and a Galaxy A36 (Android 17), with a screen timeout of 15 seconds: the screen stays on, both pauses, the tile, the start of timed quit, the removed permission, the power button and the button in the notification. An earlier test app held the screen of the A12 for 5 minutes in the same way.
+Checked on 1 January 2027 on a Galaxy A12 (Android 12), a Galaxy Tab S7 (Android 13) and a Galaxy A36 (Android 17), with a screen timeout of 15 seconds: the screen stays on, both pauses, the tile, the start of timed quit, the removed permission, the power button and the button in the notification. The **Add to Quick Settings** button was checked on the A36 only. An earlier test app held the screen of the A12 for 5 minutes in the same way.
 
-Not checked yet: resuming after the device is unlocked, Android 9 to 11, devices of other makers, hours of continuous use, the end of a timed quit on a device, a request to turn on from the lock screen, the **Add to Quick Settings** button, and the permission for a package installed from a file: recent versions of Android may block it until it is allowed in the app's system page. The tests installed the app with `adb`.
+Not checked yet: resuming after the device is unlocked, Android 9 to 11, devices of other makers, hours of continuous use, the end of a timed quit on a device, a request to turn on from the lock screen, and the permission for a package installed from a file: recent versions of Android may block it until it is allowed in the app's system page. The tests installed the app with `adb`.
 
 ### 11.4 Distribution
 

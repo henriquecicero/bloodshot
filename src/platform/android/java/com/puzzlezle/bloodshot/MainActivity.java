@@ -15,9 +15,11 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.util.Log;
 import android.view.View;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 
 /** The switch, the options and a short help. */
 public final class MainActivity extends Activity {
@@ -141,7 +143,16 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT < 33) return;
         getSystemService(StatusBarManager.class).requestAddTileService(
                 new ComponentName(this, KeepAwakeTile.class), getString(R.string.app_name),
-                Icon.createWithResource(this, R.drawable.ic_eye), getMainExecutor(), result -> {});
+                Icon.createWithResource(this, R.drawable.ic_eye), getMainExecutor(), this::showTileResult);
+    }
+
+    /** The system says nothing when the tile is already there or the request fails. */
+    private void showTileResult(int result) {
+        if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED) return;
+        boolean added = result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED
+                || result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED;
+        if (!added) Log.w("Bloodshot", "the tile was not added: " + result);
+        Toast.makeText(this, added ? R.string.tile_added : R.string.tile_failed, Toast.LENGTH_LONG).show();
     }
 
     private void open(String page) { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(page))); }

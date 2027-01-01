@@ -9,6 +9,8 @@
     <string name="permission_text">Permission is required to appear on top of other apps. An invisible window of one pixel keeps the screen on. Nothing on the screen is read.</string>
     <string name="allow">Allow</string>
     <string name="add_tile">Add to Quick Settings</string>
+    <string name="tile_added">Bloodshot is in Quick Settings. The tile may be on the last page.</string>
+    <string name="tile_failed">The tile could not be added. Edit Quick Settings to add it.</string>
     <string name="help">The screen stays on while the device is unlocked. The power button and the lock screen work as usual, and Bloodshot pauses until the device is unlocked again.\n\nA screen that stays on uses more battery. A still image on the screen for many hours can leave a mark on some displays.</string>
     <string name="source">Source Code</string>
     <string name="releases">Releases</string>
