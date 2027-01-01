@@ -8,9 +8,11 @@ Package {
         symbols: [
             "bloodshot_app_run"
             "bloodshot_app_stop"
+            "bloodshot_battery_settings_open"
             "bloodshot_burst_timer_start"
             "bloodshot_burst_timer_stop"
             "bloodshot_button_held"
+            "bloodshot_charge_limit_supported"
             "bloodshot_displays_read"
             "bloodshot_idle_seconds"
             "bloodshot_interval_add"

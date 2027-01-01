@@ -16,6 +16,8 @@ extern service Sensors {
     fn read_lid(mut lid: i32, mut sleep_disabled: i32) -> i32 = "bloodshot_lid_read"
     /// Writes x, y, width and height for each active display, and returns how many displays fit.
     fn read_displays(mut bounds: [f64]) -> u64 = "bloodshot_displays_read"
+    /// Whether macOS has a charge limit in its Battery settings and this Mac has a battery.
+    fn can_limit_charge() -> bool = "bloodshot_charge_limit_supported"
     fn button_held() -> bool = "bloodshot_button_held"
     fn random_seed() -> u64 = "bloodshot_random_seed"
 }

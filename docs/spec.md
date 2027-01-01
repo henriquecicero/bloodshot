@@ -50,6 +50,7 @@ Everything runs locally and stops when the process ends, except the closed lid o
 | F16 | Timed quit, from 1 minute to 99 h 59 min | MVP |
 | F17 | About, help and update check | Release |
 | F18 | Keep awake with the lid closed, on battery too | MVP on macOS |
+| F19 | Open the system's battery charge limit | MVP on macOS |
 
 **Availability varies by system.** The interface shows a feature the current system cannot support as unavailable, with the reason. It never fails silently.
 
@@ -337,6 +338,7 @@ A missing locked key means unlocked. Locking and unlocking the screen was tested
 - **Coordinates:** use CoreGraphics coordinates throughout and convert only when calling AppKit.
 - **Power source:** `IOPSGetProvidingPowerSourceType`, which needs no permission. On macOS 27.2.1 with the packaged app, unplugging the Mac paused the session and released the power request, and plugging it back in resumed it.
 - **Closed lid:** `pmset -a disablesleep 1`, which only root can run and Apple does not document. macOS saves the setting, so it survives a restart. `osascript` shows the password dialog and starts a script as root; nothing is installed. The script keeps running after the app quits, and turns sleep back on within about a second of losing its flag file, in `~/Library/Caches/com.puzzlezle.bloodshot`, or when the system asks it to end, as in a restart. If it is killed or the power is cut, the setting may stay on; turning it off then takes a second click, which asks for the password. `SleepDisabled` and `AppleClamshellState` of `IOPMrootDomain` can be read without root. Set by hand on an Apple Silicon Mac running macOS 27.2.1, the setting kept it awake with the lid closed and on battery. With the packaged app on the same Mac, turning it on asked for the password, turning it off did not, the Mac stayed awake with the lid closed and on battery, and the setting stayed on after quitting and was turned off from the next run. A restart and a failed change have not been tested with the real `pmset` yet.
+- **Charge limit:** the menu item only opens System Settings > Battery, where macOS 26.4 or later offers a limit from 80 to 100% on Apple Silicon. Bloodshot does not set it: no public API was found, and writing to the power controller needs root and reportedly stopped working in macOS 27.
 - **App Nap:** hold an activity token while the main switch is on, also during a pause, so that the app notices promptly when the pause ends. The token still lets the computer sleep.
 
 ### 8.3 Linux
@@ -365,7 +367,7 @@ Two separate questions decide what works: the display server (X11 or Wayland) an
 
 ## 9. Interface
 
-- **Menu:** status with its reason, main switch, closed lid, mode, interval presets, pauses, timed quit, settings, about, help, check for updates, quit.
+- **Menu:** status with its reason, main switch, closed lid, mode, interval presets, pauses, charge limit, timed quit, settings, about, help, check for updates, quit.
 - **Icon:** an open eye while keeping the computer awake, a half-closed one while paused, and a crossed-out one when off or failed.
 - **Settings:** the MVP uses the tray menu; other values can be set in the saved settings. A settings window follows in G3. The first option to evaluate is Blood's `ui` package, which covers all three systems; on Linux it needs a Vulkan driver and extra libraries, so it must not become a requirement for the tray app.
 - **Accessibility:** state is never shown by color alone. Everything works from the keyboard. Animations respect the reduced motion setting.

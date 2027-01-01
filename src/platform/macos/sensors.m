@@ -78,6 +78,22 @@ int32_t bloodshot_power_source_read(void) {
     }
 }
 
+bool bloodshot_charge_limit_supported(void) {
+    if (@available(macOS 26.4, *)) {
+        @autoreleasepool {
+            id info = CFBridgingRelease(IOPSCopyPowerSourcesInfo());
+            if (info == nil) return false;
+            NSArray *sources = CFBridgingRelease(IOPSCopyPowerSourcesList((__bridge CFTypeRef)info));
+            for (id source in sources) {
+                NSDictionary *details = (__bridge NSDictionary *)IOPSGetPowerSourceDescription(
+                    (__bridge CFTypeRef)info, (__bridge CFTypeRef)source);
+                if ([details[@kIOPSTypeKey] isEqual:@kIOPSInternalBatteryType]) return true;
+            }
+        }
+    }
+    return false;
+}
+
 uint64_t bloodshot_displays_read(double *bounds, size_t bounds_len) {
     CGDirectDisplayID displays[16];
     uint32_t count = 0;

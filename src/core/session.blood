@@ -23,6 +23,7 @@ pub enum Event {
     /// The user cancelled the request for a password.
     LidDeclined
     LidFailed
+    ChargeLimitSelected
     MenuOpened
     TimerFired
     BurstTimerFired
@@ -47,6 +48,8 @@ pub enum Effect {
     AllowLidSleep
     /// Ask for a password, then turn sleep back on after something else turned it off.
     ResetLidSleep
+    /// Show the system's own charge limit. Bloodshot never changes it.
+    OpenBatterySettings
     SaveSettings { settings: Settings }
     UpdateTray { settings: Settings, icon: TrayIcon, status: str, lid: LidItem }
     StopApp
@@ -138,6 +141,7 @@ pub fn step(mut session: Session, event: Event, now: Snapshot) -> Vec<Effect> {
         .LidChanged => finish_lid(mut session, if session.lid == .TurningOn { .On } else { .Released }, now)
         .LidDeclined => finish_lid(mut session, .Released, now)
         .LidFailed => finish_lid(mut session, .Failed, now)
+        .ChargeLimitSelected => [.OpenBatterySettings]
         .MenuOpened => {
             let effects = notice_lid_reset(mut session, now)
             effects.push(update_tray(session, now))

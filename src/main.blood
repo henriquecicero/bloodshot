@@ -7,6 +7,7 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
     provide { std.Unsafe, Bridge, Pointer, Preferences, Sensors } {
         for seconds in INTERVAL_PRESETS { Bridge.add_interval(seconds, interval_text(seconds)) }
         let session = std.hot.box_new(Session { settings: load_settings() })
+        let can_limit_charge = Sensors.can_limit_charge()
         let status = Bridge.run(
             session,
             APP_NAME,
@@ -15,6 +16,8 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
             MENU_STANDARD,
             MENU_PAUSE_LOCKED,
             MENU_PAUSE_BATTERY,
+            if can_limit_charge { MENU_CHARGE_LIMIT } else { MENU_NO_CHARGE_LIMIT },
+            can_limit_charge,
             MENU_QUIT,
         )
         let _ = std.hot.try_box_drop<Session>(session)

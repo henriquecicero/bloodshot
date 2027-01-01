@@ -26,6 +26,7 @@ enum {
     EVENT_PAUSE_BATTERY_TOGGLED = 11,
     EVENT_LID_TOGGLED = 12,
     EVENT_MENU_OPENED = 16,
+    EVENT_CHARGE_LIMIT_SELECTED = 17,
 };
 enum { DELIVERED = 0, BUSY = 1, REJECTED = 2 };
 
@@ -133,6 +134,11 @@ void bloodshot_deliver_event(int32_t code) {
     deliver_event(EVENT_PAUSE_BATTERY_TOGGLED);
 }
 
+- (void)chargeLimitSelected:(id)sender {
+    (void)sender;
+    deliver_event(EVENT_CHARGE_LIMIT_SELECTED);
+}
+
 - (void)quitSelected:(id)sender {
     (void)sender;
     deliver_event(EVENT_QUIT_SELECTED);
@@ -163,7 +169,7 @@ void bloodshot_interval_add(uint64_t seconds, const uint8_t *title, size_t title
 
 int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *toggle, const char *zen,
                           const char *standard, const char *pause_locked, const char *pause_battery,
-                          const char *quit) {
+                          const char *charge_limit, bool charge_limit_available, const char *quit) {
     @autoreleasepool {
         NSApplication *app = [NSApplication sharedApplication];
         [app setActivationPolicy:NSApplicationActivationPolicyAccessory];
@@ -202,6 +208,9 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
                                              action:@selector(pauseBatteryToggled:)
                                       keyEquivalent:@""];
         pause_battery_item.target = target;
+        NSMenuItem *charge_limit_item = [menu addItemWithTitle:text(charge_limit) action:nil keyEquivalent:@""];
+        if (charge_limit_available) charge_limit_item.action = @selector(chargeLimitSelected:);
+        charge_limit_item.target = target;
         [menu addItem:[NSMenuItem separatorItem]];
         NSMenuItem *quit_item = [menu addItemWithTitle:text(quit)
                                                 action:@selector(quitSelected:)
@@ -228,6 +237,7 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
         for (NSMenuItem *choice in interval_menu.itemArray) choice.target = nil;
         pause_locked_item.target = nil;
         pause_battery_item.target = nil;
+        charge_limit_item.target = nil;
         quit_item.target = nil;
         [bar removeStatusItem:item];
         status_item = nil;
@@ -369,6 +379,12 @@ void bloodshot_permission_explain(const char *title, const char *message, const 
             deliver_event(EVENT_PERMISSION_DECLINED);
         }
     });
+}
+
+void bloodshot_battery_settings_open(void) {
+    if (current_session == 0) return;
+    NSURL *url = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.Battery-Settings.extension"];
+    if (![[NSWorkspace sharedWorkspace] openURL:url]) NSLog(@"Bloodshot: could not open the Battery settings");
 }
 
 int32_t bloodshot_power_acquire(const char *reason) {

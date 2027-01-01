@@ -470,3 +470,13 @@ test "a computer without a lid can't turn the setting on" {
     assert step(mut session, .LidToggled, ready(0, 0)) == []
     assert lid_item(session, ready(0, 0)) == no_lid()
 }
+
+test "the charge limit only opens the system's settings, in every state but quitting" {
+    for state in [State.Disabled, .Active { since_ms: 0 }, .Paused { reason: .OnBattery }, .Error] {
+        let session = Session { state }
+        assert step(mut session, .ChargeLimitSelected, ready(0, 0)) == [.OpenBatterySettings]
+        assert session == Session { state }
+    }
+    let quitting = Session { state: .Quitting }
+    assert step(mut quitting, .ChargeLimitSelected, ready(0, 0)) == []
+}

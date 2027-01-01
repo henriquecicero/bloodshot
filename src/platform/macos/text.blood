@@ -13,6 +13,8 @@ const MENU_ZEN: std.ffi.CStr = c"Zen: keep the display on"
 const MENU_STANDARD: std.ffi.CStr = c"Standard: also move the pointer when idle"
 const MENU_PAUSE_LOCKED: std.ffi.CStr = c"Pause When the Screen Is Locked"
 const MENU_PAUSE_BATTERY: std.ffi.CStr = c"Pause on Battery Power"
+const MENU_CHARGE_LIMIT: std.ffi.CStr = c"Battery Charge Limit…"
+const MENU_NO_CHARGE_LIMIT: std.ffi.CStr = c"Battery Charge Limit (needs a battery and macOS 26.4)"
 const MENU_QUIT: std.ffi.CStr = c"Quit Bloodshot"
 
 // Shown in the password dialog of macOS.
