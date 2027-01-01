@@ -63,3 +63,4 @@ Licensed under the [GNU General Public License v3.0 or later](LICENSE).
 ## Credits
 
 - Modified reimplementation (2026) in [Blood](https://blood-lang.org/) of [Jiggler](https://github.com/bhaller/Jiggler), Copyright (c) 2021 Ben Haller, GPL-3.0-or-later.
+- The disk image shows the [Blood](https://blood-lang.org/) logo, Copyright (c) 2026 Anomaly. The MIT license of Blood is in the [third-party notices](THIRD-PARTY-NOTICES.md).

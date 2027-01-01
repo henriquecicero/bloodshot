@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 --
 -- Lays out the window of the mounted disk whose name is given. Finder keeps the layout in the .DS_Store
--- of the disk. The positions match the arrow in resources/macos/disk-image.svg.
+-- of the disk. The positions match the arrow and the plates in resources/macos/disk-image.svg.
 on run {diskName}
 	tell application "Finder"
 		tell disk diskName
@@ -16,10 +16,10 @@ on run {diskName}
 			set icon size of options to 128
 			set text size of options to 13
 			set background picture of options to file ".background:background.tiff"
-			-- Out of sight, for people whose Finder shows hidden files.
+			-- Just below the window, for a Finder that shows hidden files.
 			repeat with hiddenName in {".background", ".VolumeIcon.icns", ".fseventsd", ".DS_Store", ".Trashes"}
 				try
-					set position of item hiddenName to {330, 900}
+					set position of item hiddenName to {330, 500}
 				end try
 			end repeat
 			set position of item "Bloodshot.app" to {170, 200}

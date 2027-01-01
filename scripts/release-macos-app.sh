@@ -66,6 +66,7 @@ hdiutil attach -quiet -noautoopen "$work/disk.dmg"
 xattr -wx com.apple.FinderInfo 0000000000000000040000000000000000000000000000000000000000000000 "$disk"
 osascript scripts/disk-image-layout.applescript "$volume"
 [ -s "$disk/.DS_Store" ] || fail "Finder did not save the window"
+rm -rf "$disk/.fseventsd"
 sync
 hdiutil detach -quiet "$disk"
 hdiutil convert -quiet "$work/disk.dmg" -format UDZO -o "$image"
