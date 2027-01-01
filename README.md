@@ -63,4 +63,3 @@ Licensed under the [GNU General Public License v3.0 or later](LICENSE).
 ## Credits
 
 - Modified reimplementation (2026) in [Blood](https://blood-lang.org/) of [Jiggler](https://github.com/bhaller/Jiggler), Copyright (c) 2021 Ben Haller, GPL-3.0-or-later.
-- The icon is a drawing of the eye of Kakashi Hatake, from Naruto, by Masashi Kishimoto. The marks of the iris are adapted from [Sharingan Triple.svg](https://commons.wikimedia.org/wiki/File:Sharingan_Triple.svg) (CC0).

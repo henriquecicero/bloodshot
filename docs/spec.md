@@ -402,7 +402,7 @@ Bloodshot is distributed under GPL-3.0-or-later. Its behavior is based on Jiggle
 
 - Every source file starts with a short copyright and license notice.
 - Every package includes the license, the credit and the notices of its dependencies.
-- Bloodshot uses its own name and text. The icon is a drawing of the eye of Kakashi Hatake, from Naruto.
+- Bloodshot uses its own name, text and icon.
 
 Main differences from the original: it runs on several systems, CPU usage covers all processors, unknown exclusions pause the app, timed quit counts sleep and does not wait for menus, and the overlay position is always restored.
 
