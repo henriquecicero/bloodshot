@@ -443,12 +443,13 @@ Checked on 1 January 2027 on a Galaxy A12 (Android 12), a Galaxy Tab S7 (Android
 - The timeout returns after a pause on battery, after turning off, with the power button, after the app is killed, and once a removed permission is given back.
 - A timeout chosen while the app is on is the one that returns.
 - The app resumes after an unlock, checked on the A12 and the Tab S7.
+- After a restart while on, the timeout is back before the app runs again, and the app is off: checked on the A12.
 
 Checked with the first version, before the change from the window to the timeout: the button in the notification, and **Add to Quick Settings** on the A36.
 
 The same devices also passed these checks: the pause at 15% with a simulated charge, a timed quit of 5 minutes up to its start, and the widget, added from the app and tapped. The tap without the permission was checked on the A36 only.
 
-Not checked yet: turning the device off or restarting it while on, Android 9 to 11, devices of other makers, hours of continuous use, the end of a timed quit on a device, a request to turn on from the lock screen, and the permission for a package installed from a file: recent versions of Android may block it until it is allowed in the app's system page. The tests installed the app with `adb`.
+Not checked yet: turning the device off without a restart, Android 9 to 11, devices of other makers, hours of continuous use, the end of a timed quit on a device, a request to turn on from the lock screen, and the permission for a package installed from a file: recent versions of Android may block it until it is allowed in the app's system page. The tests installed the app with `adb`.
 
 ### 11.4 Distribution
 
