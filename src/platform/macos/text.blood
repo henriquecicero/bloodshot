@@ -15,6 +15,10 @@ const MENU_PAUSE_LOCKED: std.ffi.CStr = c"Pause When the Screen Is Locked"
 const MENU_PAUSE_BATTERY: std.ffi.CStr = c"Pause on Battery Power"
 const MENU_QUIT: std.ffi.CStr = c"Quit Bloodshot"
 
+// Shown in the password dialog of macOS.
+const LID_PROMPT: std.ffi.CStr = c"Bloodshot wants to keep this Mac awake with the lid closed, even on battery, until you turn the option off. Quitting Bloodshot does not turn it off.\n\nA closed Mac that stays awake can get hot in a bag and run out of battery."
+const LID_RESET_PROMPT: std.ffi.CStr = c"Sleep was turned off outside Bloodshot. Bloodshot wants to turn it back on."
+
 // Names of SF Symbols.
 const ICON_AWAKE: std.ffi.CStr = c"eye"
 const ICON_PAUSED: std.ffi.CStr = c"eye.half.closed"

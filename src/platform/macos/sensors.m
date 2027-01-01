@@ -18,11 +18,14 @@
 enum { KEY_FALSE = 0, KEY_TRUE = 1, KEY_MISSING = 2, KEY_UNREADABLE = 3 };
 enum { SOURCE_MAINS = 0, SOURCE_BATTERY = 1, SOURCE_UNKNOWN = 2 };
 
-static int32_t read_key(NSDictionary *session, NSString *key) {
-    id value = session[key];
+static int32_t key_code(id value) {
     if (value == nil) return KEY_MISSING;
     if (![value isKindOfClass:[NSNumber class]]) return KEY_UNREADABLE;
     return [value boolValue] ? KEY_TRUE : KEY_FALSE;
+}
+
+static int32_t read_key(NSDictionary *session, NSString *key) {
+    return key_code(session[key]);
 }
 
 double bloodshot_idle_seconds(void) {
@@ -44,6 +47,20 @@ int32_t bloodshot_session_read(int32_t *on_console, int32_t *locked) {
         *on_console = read_key(session, (__bridge NSString *)kCGSessionOnConsoleKey);
         // Not a public contract: macOS adds this key while the screen is locked.
         *locked = read_key(session, @"CGSSessionScreenIsLocked");
+        return 0;
+    }
+}
+
+int32_t bloodshot_lid_read(int32_t *lid, int32_t *sleep_disabled) {
+    @autoreleasepool {
+        io_service_t root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"));
+        if (root == IO_OBJECT_NULL) return 1;
+        // Not public contracts. Only a Mac with a lid has the first key, which tells if it is closed.
+        *lid = key_code(CFBridgingRelease(
+            IORegistryEntryCreateCFProperty(root, CFSTR("AppleClamshellState"), kCFAllocatorDefault, 0)));
+        *sleep_disabled = key_code(CFBridgingRelease(
+            IORegistryEntryCreateCFProperty(root, CFSTR("SleepDisabled"), kCFAllocatorDefault, 0)));
+        IOObjectRelease(root);
         return 0;
     }
 }

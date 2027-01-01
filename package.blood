@@ -14,6 +14,11 @@ Package {
             "bloodshot_displays_read"
             "bloodshot_idle_seconds"
             "bloodshot_interval_add"
+            "bloodshot_lid_allow_sleep"
+            "bloodshot_lid_prevent_sleep"
+            "bloodshot_lid_read"
+            "bloodshot_lid_requested"
+            "bloodshot_lid_reset"
             "bloodshot_on_event"
             "bloodshot_permission_explain"
             "bloodshot_pointer_can_post"
@@ -37,6 +42,7 @@ Package {
         macos: Link {
             c_sources: [
                 "src/platform/macos/bridge.m"
+                "src/platform/macos/lid.m"
                 "src/platform/macos/pointer.m"
                 "src/platform/macos/preferences.m"
                 "src/platform/macos/sensors.m"

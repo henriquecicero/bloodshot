@@ -12,13 +12,15 @@ extern service Sensors {
     fn read_session(mut on_console: i32, mut locked: i32) -> i32 = "bloodshot_session_read"
     /// Returns one of the `SOURCE` codes.
     fn read_power_source() -> i32 = "bloodshot_power_source_read"
+    /// Reads two keys of the power management root. Returns 0, or 1 if it can't be read.
+    fn read_lid(mut lid: i32, mut sleep_disabled: i32) -> i32 = "bloodshot_lid_read"
     /// Writes x, y, width and height for each active display, and returns how many displays fit.
     fn read_displays(mut bounds: [f64]) -> u64 = "bloodshot_displays_read"
     fn button_held() -> bool = "bloodshot_button_held"
     fn random_seed() -> u64 = "bloodshot_random_seed"
 }
 
-// How `sensors.m` reports a key of the session dictionary.
+// How `sensors.m` reports a key of the session dictionary or of the power management root.
 const KEY_FALSE: i32 = 0
 const KEY_TRUE: i32 = 1
 const KEY_MISSING: i32 = 2
@@ -46,6 +48,21 @@ pub fn power_source() -> PowerSource needs { Sensors } {
     }
 }
 
+/// Whether this Mac has a lid. A failed reading counts as no lid.
+pub fn has_lid() -> bool needs { Sensors } {
+    let lid = KEY_MISSING
+    let sleep_disabled = KEY_MISSING
+    Sensors.read_lid(mut lid, mut sleep_disabled) == 0 && (lid == KEY_TRUE || lid == KEY_FALSE)
+}
+
+/// Whether sleep is turned off for the whole system.
+pub fn sleep_disabled() -> Option<bool> needs { Sensors } {
+    let lid = KEY_MISSING
+    let sleep_disabled = KEY_MISSING
+    if Sensors.read_lid(mut lid, mut sleep_disabled) != 0 { return .None }
+    sleep_disabled_from(sleep_disabled)
+}
+
 pub fn displays() -> Vec<Rect> needs { Sensors } {
     let bounds: [f64; 64] = [0.0; 64]
     let count = Sensors.read_displays(mut bounds)
@@ -55,6 +72,13 @@ pub fn displays() -> Vec<Rect> needs { Sensors } {
 fn idle_ms_from(seconds: f64) -> Option<u64> {
     // The comparison is false for NaN. The upper limit, about 31 years, also rejects infinity.
     if seconds >= 0.0 && seconds < 1.0e9 { .Some((seconds * 1000.0).to_u64()) } else { .None }
+}
+
+/// A missing key means that nothing has turned sleep off.
+fn sleep_disabled_from(key: i32) -> Option<bool> {
+    if key == KEY_TRUE { return .Some(true) }
+    if key == KEY_FALSE || key == KEY_MISSING { return .Some(false) }
+    .None
 }
 
 /// A missing locked key means unlocked: macOS only adds it while the screen is locked.

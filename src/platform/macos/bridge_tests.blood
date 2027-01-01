@@ -5,6 +5,7 @@ namespace bloodshot
 
 const STARTED: i32 = 1
 const QUIT_SELECTED: i32 = 4
+const LID_TOGGLED: i32 = 12
 
 // No app runs here, so the real bridge does nothing and refuses the power request.
 
@@ -37,5 +38,15 @@ test "unknown codes and freed sessions are rejected" {
         assert on_event(handle, 99, 0, 0) == REJECTED
         assert std.hot.try_box_drop<Session>(handle)
         assert on_event(handle, QUIT_SELECTED, 0, 0) == REJECTED
+    }
+}
+
+@target(os: "macos")
+test "a lid request without a running app never waits for a password" {
+    provide { Bridge, Pointer, Preferences, Sensors } {
+        let handle = std.hot.box_new(Session {})
+        assert on_event(handle, LID_TOGGLED, 0, 0) == DELIVERED
+        let lid = std.hot.box_into_inner<Session>(handle).lid
+        assert lid != .TurningOn && lid != .TurningOff
     }
 }

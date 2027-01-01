@@ -26,6 +26,12 @@ pub struct Snapshot {
     pub idle_ms: Option<u64> = .None
     pub screen: LockState = .Unknown
     pub power_source: PowerSource = .Unknown
+    /// Whether the computer has a lid that puts it to sleep.
+    pub has_lid: bool = false
+    /// Whether sleep is turned off for the whole system, by Bloodshot or by anything else.
+    pub sleep_disabled: Option<bool> = .None
+    /// Whether Bloodshot asked for that, in this run or an earlier one.
+    pub lid_requested: bool = false
     pub can_move_pointer: bool = false
     pub button_held: bool = false
     pub pointer: Option<Point> = .None

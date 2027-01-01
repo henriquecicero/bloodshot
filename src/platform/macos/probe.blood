@@ -13,7 +13,8 @@ pub fn main() needs { std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
             let idle = match bloodshot.idle_ms() { .Some(ms) => "$ms ms", .None => "unknown" }
             let screen = bloodshot.lock_state()
             let source = bloodshot.power_source()
-            std.sys.Stdio.write_out("$second s: idle $idle, screen $screen, power $source\n")?
+            let sleep = match bloodshot.sleep_disabled() { .Some(true) => "off", .Some(false) => "on", .None => "unknown" }
+            std.sys.Stdio.write_out("$second s: idle $idle, screen $screen, power $source, sleep $sleep\n")?
             std.sys.Clock.sleep(std.time.seconds(1))
         }
     }

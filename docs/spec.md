@@ -16,9 +16,9 @@ Bloodshot is a tray app that keeps a computer awake. It can hold a power request
 | iOS | Not planned: an app cannot keep the screen on from the background |
 | FreeBSD, NetBSD, OpenBSD | Not planned: Blood has no BSD target |
 
-Out of scope: accounts, servers, telemetry, drivers, privileged services and remote control.
+Out of scope: accounts, servers, telemetry, drivers, installed privileged services and remote control.
 
-Everything runs locally and stops when the process ends. Bloodshot does not promise to override a sleep the user asks for, a closed lid, a critical battery or an administrator's policy.
+Everything runs locally and stops when the process ends, except the closed lid option of section 7.1. Bloodshot does not promise to override a sleep the user asks for, a critical battery or an administrator's policy.
 
 ### 1.1 Terms
 
@@ -49,6 +49,7 @@ Everything runs locally and stops when the process ends. Bloodshot does not prom
 | F15 | Start at login | Full |
 | F16 | Timed quit, from 1 minute to 99 h 59 min | MVP |
 | F17 | About, help and update check | Release |
+| F18 | Keep awake with the lid closed, on battery too | MVP on macOS |
 
 **Availability varies by system.** The interface shows a feature the current system cannot support as unavailable, with the reason. It never fails silently.
 
@@ -158,7 +159,7 @@ Stage G0 must prove this design, including whether the session type meets the re
 - On macOS, change a value by hand with the app closed and with its type, such as `defaults write com.puzzlezle.bloodshot interval_seconds -int 90`. Editing the file directly is not reliable, because macOS caches it.
 - A valid change applies and is saved immediately. An invalid change shows an error and leaves the last valid value in force.
 - An enabled filter with an empty list is invalid. It must not silently mean "always".
-- Start at login is read from the system, not stored here.
+- Start at login is read from the system, not stored here. So is F18.
 - Permissions, handles and running sessions are never saved.
 - On first launch, the app explains the modes and permissions before it sends any input.
 
@@ -277,6 +278,17 @@ No mode sends input to a session known to be locked or inactive, even when `paus
 - **Media:** only "playing" counts. Bloodshot never opens a player to check it.
 - **Timed quit:** stores a deadline on a clock that includes sleep. The remaining time is rounded up to the minute. Pauses do not stop it, turning the app off cancels it, and it is not restored after a restart. It quits even if the menu is open.
 
+### 7.1 Closed lid
+
+F18 turns off sleep for the whole system, not only for a closed lid.
+
+- It is off until the user chooses it, and needs an administrator's password each time it is turned on. Turning it off needs none.
+- It ends when the user turns it off or turns the main switch off. Quitting leaves it on, and so does a crash. The next run shows it checked and can turn it off without a password.
+- While the app is closed, nothing on the screen shows that the computer will not sleep. The password dialog says that quitting does not turn it off.
+- Pauses do not end it: a closed computer that must keep working on battery is its main use. The password dialog warns about heat and battery use.
+- The menu shows the system's own setting. When something else turned sleep off, Bloodshot leaves it alone unless the user chooses the item, which then asks for the password to turn sleep back on.
+- It is unavailable on a computer without a lid.
+
 ## 8. Platform adapters
 
 Native API choices are proposals to validate in the stages of section 12.
@@ -324,6 +336,7 @@ A missing locked key means unlocked. Locking and unlocking the screen was tested
 - **Checking the readings:** `blood run bloodshot.probe.main` prints idle time, lock state and power source once a second for a minute. `blood run bloodshot.pointer_probe.main` moves the pointer 5 units and back; the program that starts it needs the permission.
 - **Coordinates:** use CoreGraphics coordinates throughout and convert only when calling AppKit.
 - **Power source:** `IOPSGetProvidingPowerSourceType`, which needs no permission. On macOS 27.2.1 with the packaged app, unplugging the Mac paused the session and released the power request, and plugging it back in resumed it.
+- **Closed lid:** `pmset -a disablesleep 1`, which only root can run and Apple does not document. macOS saves the setting, so it survives a restart. `osascript` shows the password dialog and starts a script as root; nothing is installed. The script keeps running after the app quits, and turns sleep back on within about a second of losing its flag file, in `~/Library/Caches/com.puzzlezle.bloodshot`, or when the system asks it to end, as in a restart. If it is killed or the power is cut, the setting may stay on; turning it off then takes a second click, which asks for the password. `SleepDisabled` and `AppleClamshellState` of `IOPMrootDomain` can be read without root. Set by hand on an Apple Silicon Mac running macOS 27.2.1, the setting kept it awake with the lid closed and on battery. With the packaged app on the same Mac, turning it on asked for the password, turning it off did not, the Mac stayed awake with the lid closed and on battery, and the setting stayed on after quitting and was turned off from the next run. A restart and a failed change have not been tested with the real `pmset` yet.
 - **App Nap:** hold an activity token while the main switch is on, also during a pause, so that the app notices promptly when the pause ends. The token still lets the computer sleep.
 
 ### 8.3 Linux
@@ -352,7 +365,7 @@ Two separate questions decide what works: the display server (X11 or Wayland) an
 
 ## 9. Interface
 
-- **Menu:** status with its reason, main switch, mode, interval presets, pauses, timed quit, settings, about, help, check for updates, quit.
+- **Menu:** status with its reason, main switch, closed lid, mode, interval presets, pauses, timed quit, settings, about, help, check for updates, quit.
 - **Icon:** an open eye while keeping the computer awake, a half-closed one while paused, and a crossed-out one when off or failed.
 - **Settings:** the MVP uses the tray menu; other values can be set in the saved settings. A settings window follows in G3. The first option to evaluate is Blood's `ui` package, which covers all three systems; on Linux it needs a Vulkan driver and extra libraries, so it must not become a requirement for the tray app.
 - **Accessibility:** state is never shown by color alone. Everything works from the keyboard. Animations respect the reduced motion setting.

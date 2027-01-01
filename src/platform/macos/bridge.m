@@ -11,7 +11,7 @@
 #error "bridge.m requires -fobjc-arc"
 #endif
 
-// Keep these codes in step with bridge.blood.
+// Keep these codes in step with bridge.blood. The missing ones are in lid.m.
 enum {
     EVENT_STARTED = 1,
     EVENT_TOGGLE_SELECTED = 2,
@@ -24,6 +24,8 @@ enum {
     EVENT_INTERVAL_SELECTED = 9,
     EVENT_PAUSE_LOCKED_TOGGLED = 10,
     EVENT_PAUSE_BATTERY_TOGGLED = 11,
+    EVENT_LID_TOGGLED = 12,
+    EVENT_MENU_OPENED = 16,
 };
 enum { DELIVERED = 0, BUSY = 1, REJECTED = 2 };
 
@@ -40,6 +42,7 @@ static NSStatusItem *status_item = nil;
 static NSString *current_symbol = nil;
 static NSMenuItem *status_line = nil;
 static NSMenuItem *toggle_item = nil;
+static NSMenuItem *lid_item = nil;
 static NSMenuItem *zen_item = nil;
 static NSMenuItem *standard_item = nil;
 static NSMenuItem *interval_item = nil;
@@ -67,7 +70,16 @@ static void deliver_event(int32_t code) {
     deliver(code, 0);
 }
 
-@interface BloodshotTarget : NSObject <NSApplicationDelegate>
+// Used by lid.m.
+bool bloodshot_app_running(void) {
+    return current_session != 0;
+}
+
+void bloodshot_deliver_event(int32_t code) {
+    deliver_event(code);
+}
+
+@interface BloodshotTarget : NSObject <NSApplicationDelegate, NSMenuDelegate>
 @end
 
 @implementation BloodshotTarget
@@ -84,6 +96,17 @@ static void deliver_event(int32_t code) {
 - (void)toggleSelected:(id)sender {
     (void)sender;
     deliver_event(EVENT_TOGGLE_SELECTED);
+}
+
+- (void)lidToggled:(id)sender {
+    (void)sender;
+    deliver_event(EVENT_LID_TOGGLED);
+}
+
+// No timer runs while the app is off, so the menu may be out of date.
+- (void)menuNeedsUpdate:(NSMenu *)menu {
+    (void)menu;
+    deliver_event(EVENT_MENU_OPENED);
 }
 
 - (void)zenSelected:(id)sender {
@@ -158,6 +181,8 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
         status_line = [menu addItemWithTitle:@"" action:nil keyEquivalent:@""];
         toggle_item = [menu addItemWithTitle:text(toggle) action:@selector(toggleSelected:) keyEquivalent:@""];
         toggle_item.target = target;
+        lid_item = [menu addItemWithTitle:@"" action:nil keyEquivalent:@""];
+        lid_item.target = target;
         [menu addItem:[NSMenuItem separatorItem]];
         zen_item = [menu addItemWithTitle:text(zen) action:@selector(zenSelected:) keyEquivalent:@""];
         zen_item.target = target;
@@ -182,6 +207,7 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
                                                 action:@selector(quitSelected:)
                                          keyEquivalent:@"q"];
         quit_item.target = target;
+        menu.delegate = target;
         item.menu = menu;
 
         app_title = text(app_name);
@@ -194,7 +220,9 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
         [[NSAppleEventManager sharedAppleEventManager] removeEventHandlerForEventClass:kCoreEventClass
                                                                             andEventID:kAEQuitApplication];
         app.delegate = nil;
+        menu.delegate = nil;
         toggle_item.target = nil;
+        lid_item.target = nil;
         zen_item.target = nil;
         standard_item.target = nil;
         for (NSMenuItem *choice in interval_menu.itemArray) choice.target = nil;
@@ -206,6 +234,7 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
         current_symbol = nil;
         status_line = nil;
         toggle_item = nil;
+        lid_item = nil;
         zen_item = nil;
         standard_item = nil;
         interval_item = nil;
@@ -243,16 +272,21 @@ void bloodshot_app_stop(void) {
 
 void bloodshot_tray_update(bool enabled, bool standard, bool pause_locked, bool pause_battery,
                            uint64_t interval_seconds, const uint8_t *interval, size_t interval_len,
-                           const char *symbol_name, const uint8_t *status, size_t status_len) {
+                           const char *symbol_name, const uint8_t *status, size_t status_len,
+                           const uint8_t *lid, size_t lid_len, bool lid_checked, bool lid_available) {
     if (current_session == 0) return;
     NSString *line = [[NSString alloc] initWithBytes:status length:status_len encoding:NSUTF8StringEncoding];
     NSString *interval_title = [[NSString alloc] initWithBytes:interval
                                                         length:interval_len
                                                       encoding:NSUTF8StringEncoding];
-    if (line == nil || interval_title == nil) return;
+    NSString *lid_title = [[NSString alloc] initWithBytes:lid length:lid_len encoding:NSUTF8StringEncoding];
+    if (line == nil || interval_title == nil || lid_title == nil) return;
 
     status_line.title = line;
     toggle_item.state = enabled ? NSControlStateValueOn : NSControlStateValueOff;
+    lid_item.title = lid_title;
+    lid_item.state = lid_checked ? NSControlStateValueOn : NSControlStateValueOff;
+    lid_item.action = lid_available ? @selector(lidToggled:) : nil;
     zen_item.state = standard ? NSControlStateValueOff : NSControlStateValueOn;
     standard_item.state = standard ? NSControlStateValueOn : NSControlStateValueOff;
     pause_locked_item.state = pause_locked ? NSControlStateValueOn : NSControlStateValueOff;

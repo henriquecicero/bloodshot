@@ -17,6 +17,13 @@ pub enum Event {
     PauseWhenLockedToggled
     PauseOnBatteryToggled
     PermissionDeclined
+    LidToggled
+    /// The system accepted the last change to the lid setting.
+    LidChanged
+    /// The user cancelled the request for a password.
+    LidDeclined
+    LidFailed
+    MenuOpened
     TimerFired
     BurstTimerFired
     PowerFailed
@@ -34,8 +41,14 @@ pub enum Effect {
     MovePointer { to: Point }
     /// Explain why the permission is needed, then ask the system for it.
     ExplainPermission
+    /// Ask for a password, then keep the computer awake with the lid closed until `AllowLidSleep`.
+    PreventLidSleep
+    /// Undo `PreventLidSleep`, or give up its request. Needs no password.
+    AllowLidSleep
+    /// Ask for a password, then turn sleep back on after something else turned it off.
+    ResetLidSleep
     SaveSettings { settings: Settings }
-    UpdateTray { settings: Settings, icon: TrayIcon, status: str }
+    UpdateTray { settings: Settings, icon: TrayIcon, status: str, lid: LidItem }
     StopApp
 }
 
@@ -48,12 +61,18 @@ pub enum PauseReason { ScreenLocked, SessionInactive, LockStateUnknown, OnBatter
 @derive(Copy, Eq, Show)
 pub enum State { Disabled, Active { since_ms: u64 }, Paused { reason: PauseReason }, Error, Quitting }
 
+/// What Bloodshot did about the lid. `TurningOn` and `TurningOff` wait for the user's password.
+@derive(Copy, Eq, Show)
+pub enum LidState { Released, TurningOn, On, TurningOff, Failed }
+
 /// The power request is held only in `Active`, in every mode. The timer also runs in `Paused`, to
 /// notice when the reason ends.
 @derive(Eq, Show)
 pub struct Session {
     pub state: State = .Disabled
     pub settings: Settings = Settings {}
+    /// Independent of the pauses. It ends with the main switch, but not when the app quits.
+    pub lid: LidState = .Released
     /// Whether the user has been idle for a whole interval and hasn't returned since.
     pub user_away: bool = false
     /// Where the user left the pointer. Bursts stay around it, so they never drift away.
@@ -70,9 +89,13 @@ pub fn step(mut session: Session, event: Event, now: Snapshot) -> Vec<Effect> {
     if session.state == .Quitting { return [] }
     match event {
         .Started => {
-            if session.settings.enabled && session.state == .Disabled { activate(mut session, now) } else {
-                [update_tray(session, now)]
+            let effects = adopt_lid(mut session, now)
+            if session.settings.enabled && session.state == .Disabled {
+                effects.append_move(activate(mut session, now))
+            } else {
+                effects.push(update_tray(session, now))
             }
+            effects
         }
         .ToggleSelected => {
             session.settings.enabled = session.state == .Disabled
@@ -80,6 +103,7 @@ pub fn step(mut session: Session, event: Event, now: Snapshot) -> Vec<Effect> {
             if session.settings.enabled {
                 effects.append_move(activate(mut session, now))
             } else {
+                effects.append_move(release_lid(mut session))
                 effects.append_move(release(mut session))
                 session.state = .Disabled
                 effects.push(update_tray(session, now))
@@ -110,9 +134,19 @@ pub fn step(mut session: Session, event: Event, now: Snapshot) -> Vec<Effect> {
             session.settings.mode = .Zen
             apply_settings(mut session, now)
         }
+        .LidToggled => toggle_lid(mut session, now)
+        .LidChanged => finish_lid(mut session, if session.lid == .TurningOn { .On } else { .Released }, now)
+        .LidDeclined => finish_lid(mut session, .Released, now)
+        .LidFailed => finish_lid(mut session, .Failed, now)
+        .MenuOpened => {
+            let effects = notice_lid_reset(mut session, now)
+            effects.push(update_tray(session, now))
+            effects
+        }
         .TimerFired => {
             if !is_running(session) { return [] }
-            let effects = pause_or_resume(mut session, now)
+            let effects = notice_lid_reset(mut session, now)
+            effects.append_move(pause_or_resume(mut session, now))
             effects.append_move(run_cycle(mut session, now))
             effects.push(update_tray(session, now))
             effects
@@ -126,7 +160,9 @@ pub fn step(mut session: Session, event: Event, now: Snapshot) -> Vec<Effect> {
             effects
         }
         .QuitSelected => {
-            let effects = release(mut session)
+            // A request still waiting for the password is given up, but one in force stays.
+            let effects = if session.lid == .TurningOn { release_lid(mut session) } else { [] }
+            effects.append_move(release(mut session))
             session.state = .Quitting
             effects.push(.StopApp)
             effects
@@ -201,6 +237,55 @@ fn pause_reason(settings: Settings, now: Snapshot) -> Option<PauseReason> {
     .None
 }
 
+/// Turns the lid setting on or off. Sleep that something else turned off can be turned back on even
+/// while the main switch is off.
+fn toggle_lid(mut session: Session, now: Snapshot) -> Vec<Effect> {
+    if is_lid_waiting(session) || !can_toggle_lid(session, now) { return [] }
+    let effects: Vec<Effect> = []
+    if session.lid == .On {
+        effects.append_move(release_lid(mut session))
+    } else if now.sleep_disabled == .Some(true) {
+        session.lid = .TurningOff
+        effects.push(.ResetLidSleep)
+    } else {
+        session.lid = .TurningOn
+        effects.push(.PreventLidSleep)
+    }
+    effects.push(update_tray(session, now))
+    effects
+}
+
+/// Ends a request. One that was given up in the meantime changes nothing.
+fn finish_lid(mut session: Session, result: LidState, now: Snapshot) -> Vec<Effect> {
+    if !is_lid_waiting(session) { return [] }
+    session.lid = result
+    [update_tray(session, now)]
+}
+
+/// Takes over what an earlier run left on. A request that is no longer in force is cleaned up.
+fn adopt_lid(mut session: Session, now: Snapshot) -> Vec<Effect> {
+    if !now.lid_requested { return [] }
+    session.lid = .On
+    notice_lid_reset(mut session, now)
+}
+
+/// Something else may turn sleep back on. A failed reading changes nothing.
+fn notice_lid_reset(mut session: Session, now: Snapshot) -> Vec<Effect> {
+    if session.lid == .On && now.sleep_disabled == .Some(false) { release_lid(mut session) } else { [] }
+}
+
+fn release_lid(mut session: Session) -> Vec<Effect> {
+    if session.lid != .On && session.lid != .TurningOn { return [] }
+    session.lid = .Released
+    [.AllowLidSleep]
+}
+
+fn is_lid_waiting(session: Session) -> bool { session.lid == .TurningOn || session.lid == .TurningOff }
+
+pub fn can_toggle_lid(session: Session, now: Snapshot) -> bool {
+    session.lid == .On || now.sleep_disabled == .Some(true) || (session.settings.enabled && now.has_lid)
+}
+
 fn release(mut session: Session) -> Vec<Effect> {
     let effects = cancel_burst(mut session)
     if is_running(session) { effects.push(.StopTimer) }
@@ -258,5 +343,5 @@ fn update_tray(session: Session, now: Snapshot) -> Effect {
         .Paused { .. } => .Paused
         _ => .Off
     }
-    .UpdateTray { settings: session.settings, icon, status: status_text(session, now) }
+    .UpdateTray { settings: session.settings, icon, status: status_text(session, now), lid: lid_item(session, now) }
 }

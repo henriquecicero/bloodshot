@@ -20,3 +20,10 @@ test "lock state follows the session keys" {
     assert lock_state_from(KEY_MISSING, KEY_TRUE) == .Unknown
     assert lock_state_from(KEY_UNREADABLE, KEY_MISSING) == .Unknown
 }
+
+test "a missing sleep key means that sleep is allowed" {
+    assert sleep_disabled_from(KEY_TRUE) == .Some(true)
+    assert sleep_disabled_from(KEY_FALSE) == .Some(false)
+    assert sleep_disabled_from(KEY_MISSING) == .Some(false)
+    assert sleep_disabled_from(KEY_UNREADABLE) == .None
+}

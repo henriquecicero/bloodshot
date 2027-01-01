@@ -20,6 +20,25 @@ pub fn status_text(session: Session, now: Snapshot) -> str {
     }
 }
 
+/// How the menu shows the lid setting.
+@derive(Eq, Show)
+pub struct LidItem { pub title: str, pub checked: bool, pub available: bool }
+
+/// The check mark shows the system's own setting, so it is also there when something else changed it.
+pub fn lid_item(session: Session, now: Snapshot) -> LidItem {
+    let note = match session.lid {
+        .TurningOn => " (waiting for your password)"
+        .TurningOff => " (waiting for your password)"
+        .Failed => " (could not change it)"
+        _ => if now.has_lid || now.sleep_disabled == .Some(true) { "" } else { " (no lid found)" }
+    }
+    LidItem {
+        title: "Keep Awake with the Lid Closed$note",
+        checked: session.lid == .On || now.sleep_disabled == .Some(true),
+        available: can_toggle_lid(session, now),
+    }
+}
+
 fn pause_text(reason: PauseReason) -> str {
     match reason {
         .ScreenLocked => "the screen is locked"

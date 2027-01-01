@@ -27,7 +27,11 @@ fn active(mode: Mode) -> Session {
 }
 
 fn tray(session: Session, icon: TrayIcon, status: str) -> Effect {
-    .UpdateTray { settings: session.settings, icon, status: status.clone() }
+    .UpdateTray { settings: session.settings, icon, status: status.clone(), lid: no_lid() }
+}
+
+fn no_lid() -> LidItem {
+    LidItem { title: "Keep Awake with the Lid Closed (no lid found)", checked: false, available: false }
 }
 
 /// Runs a whole burst and returns how many moves were sent.
@@ -44,7 +48,7 @@ test "starting holds the power request and shows the status" {
     assert step(mut session, .Started, unlocked(1000)) == [
         .AcquirePower,
         .StartTimer,
-        .UpdateTray { settings: Settings {}, icon: .Awake, status: "Keeping the display on (0:00:00)" },
+        .UpdateTray { settings: Settings {}, icon: .Awake, status: "Keeping the display on (0:00:00)", lid: no_lid() },
     ]
 }
 
@@ -68,7 +72,7 @@ test "a failed power request is reported and can be retried" {
     let session = Session {}
     let _ = step(mut session, .Started, unlocked(0))
     assert step(mut session, .PowerFailed, Snapshot {})
-        == [.StopTimer, .UpdateTray { settings: Settings {}, icon: .Off, status: "Could not keep the display on" }]
+        == [.StopTimer, .UpdateTray { settings: Settings {}, icon: .Off, status: "Could not keep the display on", lid: no_lid() }]
     let _ = step(mut session, .ToggleSelected, Snapshot {})
     assert session.state == .Disabled
     let _ = step(mut session, .ToggleSelected, unlocked(7))
@@ -357,4 +361,112 @@ test "without the lock pause, the display stays on but nothing is sent" {
     session.settings.pause_when_locked = false
     let _ = step(mut session, .TimerFired, locked(60_000))
     assert session.state is .Active { .. } && session.burst.len() == 0
+}
+
+/// A laptop, with sleep turned off or not.
+fn laptop(sleep_disabled: bool) -> Snapshot {
+    Snapshot { has_lid: true, sleep_disabled: .Some(sleep_disabled), ..ready(1_000, 0) }
+}
+
+fn lid_on() -> Session { Session { lid: .On, ..active(.Zen) } }
+
+fn count(effects: Vec<Effect>, wanted: Effect) -> u64 {
+    let found = 0u64
+    for effect in effects { if effect == wanted { found = found + 1 } }
+    found
+}
+
+test "the lid setting waits for the password, then can be turned off without one" {
+    let session = active(.Zen)
+    assert count(step(mut session, .LidToggled, laptop(false)), .PreventLidSleep) == 1
+    assert session.lid == .TurningOn
+    assert lid_item(session, laptop(false)).title == "Keep Awake with the Lid Closed (waiting for your password)"
+    assert step(mut session, .LidToggled, laptop(false)) == []
+    let _ = step(mut session, .LidChanged, laptop(true))
+    assert session.lid == .On
+    assert lid_item(session, laptop(true))
+        == LidItem { title: "Keep Awake with the Lid Closed", checked: true, available: true }
+    let effects = step(mut session, .LidToggled, laptop(true))
+    assert count(effects, .AllowLidSleep) == 1 && count(effects, .ResetLidSleep) == 0
+    assert session.lid == .Released
+}
+
+test "a declined or failed lid request leaves it off" {
+    for (event, lid) in [(Event.LidDeclined, LidState.Released), (.LidFailed, .Failed)] {
+        let session = active(.Zen)
+        let _ = step(mut session, .LidToggled, laptop(false))
+        let _ = step(mut session, event, laptop(false))
+        assert session.lid == lid
+        assert !lid_item(session, laptop(false)).checked
+        assert count(step(mut session, .LidToggled, laptop(false)), .PreventLidSleep) == 1
+    }
+}
+
+test "switching off releases the lid once, and quitting only gives up a request" {
+    let cases = [
+        (LidState.On, Event.ToggleSelected, 1u64),
+        (.TurningOn, .ToggleSelected, 1),
+        (.TurningOn, .QuitSelected, 1),
+        (.On, .QuitSelected, 0),
+    ]
+    for (lid, event, released) in cases {
+        let session = Session { lid, ..active(.Zen) }
+        assert count(step(mut session, event, laptop(true)), .AllowLidSleep) == released
+        assert step(mut session, .LidChanged, laptop(true)) == []
+    }
+}
+
+test "a new run takes over the lid setting, and turns it off without a password" {
+    for enabled in [true, false] {
+        let session = Session { settings: Settings { enabled } }
+        let left_on = Snapshot { lid_requested: true, ..laptop(true) }
+        assert count(step(mut session, .Started, left_on), .AllowLidSleep) == 0
+        assert session.lid == .On
+        let effects = step(mut session, .LidToggled, left_on)
+        assert count(effects, .AllowLidSleep) == 1 && count(effects, .ResetLidSleep) == 0
+    }
+}
+
+test "a new run cleans up a lid request that is no longer in force" {
+    let session = Session {}
+    let ended = Snapshot { lid_requested: true, ..laptop(false) }
+    assert count(step(mut session, .Started, ended), .AllowLidSleep) == 1
+    assert session.lid == .Released
+}
+
+test "pauses leave the lid setting on" {
+    let session = lid_on()
+    session.settings.pause_on_battery = true
+    let effects = step(mut session, .TimerFired, Snapshot { power_source: .Battery, ..laptop(true) })
+    assert session.state is .Paused { .. } && session.lid == .On
+    assert count(effects, .AllowLidSleep) == 0
+}
+
+test "sleep turned off by something else is shown, and undone only when asked" {
+    let session = active(.Zen)
+    assert lid_item(session, laptop(true)).checked
+    assert count(step(mut session, .ToggleSelected, laptop(true)), .AllowLidSleep) == 0
+    // It can be undone even with the main switch off.
+    assert count(step(mut session, .LidToggled, laptop(true)), .ResetLidSleep) == 1
+    let _ = step(mut session, .LidChanged, laptop(false))
+    assert session.lid == .Released
+    assert !lid_item(session, laptop(false)).available
+    assert step(mut session, .LidToggled, laptop(false)) == []
+}
+
+test "sleep turned back on by something else ends the lid setting" {
+    for event in [Event.TimerFired, .MenuOpened] {
+        let session = lid_on()
+        assert count(step(mut session, event, laptop(false)), .AllowLidSleep) == 1
+        assert session.lid == .Released
+        let unknown = lid_on()
+        let _ = step(mut unknown, event, Snapshot { sleep_disabled: .None, ..laptop(true) })
+        assert unknown.lid == .On
+    }
+}
+
+test "a computer without a lid can't turn the setting on" {
+    let session = active(.Zen)
+    assert step(mut session, .LidToggled, ready(0, 0)) == []
+    assert lid_item(session, ready(0, 0)) == no_lid()
 }
