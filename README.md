@@ -1,12 +1,14 @@
 <div align="center">
   <img src="resources/icon/app-icon.svg" alt="Bloodshot icon" width="160">
   <h1>Bloodshot</h1>
-  <p>A macOS menu bar app that keeps the Mac awake, written in <a href="https://blood-lang.org/">Blood</a>.</p>
+  <p>An app that keeps the screen on, for macOS and Android, written in <a href="https://blood-lang.org/">Blood</a>.</p>
 </div>
 
-Bloodshot keeps the display on during reading, presentations and long tasks. An optional mode also draws a small drop with the pointer when the Mac is idle.
+Bloodshot keeps the display on during reading, presentations and long tasks. On the Mac, the app lives in the menu bar, and an optional mode also draws a small drop with the pointer when the Mac is idle.
 
 ## Features
+
+### macOS
 
 - **Zen:** keeps the display on. The pointer is never moved, and no permission is required.
 - **Standard:** also draws a small drop with the pointer after a period without input, from 1 minute, and stops when the pointer is moved.
@@ -21,18 +23,34 @@ Bloodshot keeps the display on during reading, presentations and long tasks. An 
 > [!WARNING]
 > A closed Mac that stays awake can overheat in a bag and drain the battery. Turn off **Keep Awake with the Lid Closed** before transporting the Mac: quitting Bloodshot leaves the option on.
 
+### Android
+
+- **One tap:** a Quick Settings tile and a widget turn the app on and off.
+- **Pauses:** optional pauses on battery, or when the battery is low.
+- **Turn off after:** from 5 minutes to 8 hours.
+- **Restores the screen timeout:** the previous value returns when the app pauses, turns off or stops, and when the device restarts.
+- **Private:** no account, no tracking and no internet permission.
+
 ## Requirements
 
-- macOS 15 or later
-- A Mac with Apple Silicon
+- **macOS:** macOS 15 or later, on a Mac with Apple Silicon
+- **Android:** Android 9 or later, on a 64-bit ARM device
 
 ## Install
+
+### macOS
 
 1. Download the zip file from the [latest release](https://github.com/henriquecicero/bloodshot/releases/latest) and open the file.
 2. Open the disk image and drag Bloodshot to Applications.
 3. Open Bloodshot from Applications. The eye in the menu bar opens the menu.
 
 The app is signed and notarized by Apple.
+
+### Android
+
+1. On the device, download the `.apk` file from the [latest release](https://github.com/henriquecicero/bloodshot/releases/latest) and open the file.
+2. Allow the browser or the file manager to install apps, if Android asks.
+3. Open Bloodshot and allow **Modify system settings**. The app uses the permission only to change the screen timeout.
 
 ## Build from source
 
@@ -46,7 +64,7 @@ cd bloodshot
 open dist/Bloodshot.app
 ```
 
-An Android version, for arm64 devices with Android 9 or later, can also be built. It has no release yet. The build requires JDK 17 and the Android SDK with the platform, build tools and NDK named in the script:
+The Android app requires JDK 17 and the Android SDK with the platform, build tools and NDK named in the script. The package is signed with a debug key, so an installed release has to be removed first:
 
 ```sh
 ./scripts/build-android-app.sh
