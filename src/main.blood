@@ -21,6 +21,7 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
             MENU_PAUSE_BATTERY,
             if can_limit_charge { MENU_CHARGE_LIMIT } else { MENU_NO_CHARGE_LIMIT },
             can_limit_charge,
+            MENU_ABOUT,
             MENU_QUIT,
         )
         let _ = std.hot.try_box_drop<Session>(session)

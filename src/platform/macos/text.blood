@@ -15,9 +15,13 @@ const MENU_PAUSE_LOCKED: std.ffi.CStr = c"Pause When the Screen Is Locked"
 const MENU_PAUSE_BATTERY: std.ffi.CStr = c"Pause on Battery Power"
 const MENU_CHARGE_LIMIT: std.ffi.CStr = c"Battery Charge Limit…"
 const MENU_NO_CHARGE_LIMIT: std.ffi.CStr = c"Battery Charge Limit (needs a battery and macOS 26.4)"
+const MENU_ABOUT: std.ffi.CStr = c"About Bloodshot"
 const MENU_QUIT_AFTER_OFF: str = "Off"
 const MENU_QUIT_AT_DATE: str = "At a Date and Time…"
 const MENU_QUIT: std.ffi.CStr = c"Quit Bloodshot"
+
+// The window adds the name, the version and the copyright from Info.plist. The links become clickable.
+const ABOUT_CREDITS: std.ffi.CStr = c"Modified reimplementation (2026) in Blood of Jiggler, Copyright (c) 2021 Ben Haller, GPL-3.0-or-later.\nhttps://github.com/bhaller/Jiggler\n\nThis program comes with absolutely no warranty. It is free software, and you may redistribute it under the terms of the GNU General Public License, version 3 or later.\nhttps://www.gnu.org/licenses/gpl-3.0.html"
 
 const QUIT_DATE_TITLE: std.ffi.CStr = c"When should Bloodshot quit?"
 const QUIT_DATE_MESSAGE: std.ffi.CStr = c"Choose a date and time in the next 30 days. The Mac can sleep again after that, even if it was kept awake with the lid closed."

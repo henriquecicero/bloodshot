@@ -30,6 +30,7 @@ enum {
     EVENT_QUIT_AFTER_SELECTED = 18,
     EVENT_QUIT_DATE_REQUESTED = 19,
     EVENT_QUIT_DATE_CHOSEN = 20,
+    EVENT_ABOUT_SELECTED = 21,
 };
 enum { QUIT_AT_DATE = -1 };
 enum { DELIVERED = 0, BUSY = 1, REJECTED = 2 };
@@ -147,6 +148,11 @@ void bloodshot_deliver_event(int32_t code) {
     deliver_event(EVENT_CHARGE_LIMIT_SELECTED);
 }
 
+- (void)aboutSelected:(id)sender {
+    (void)sender;
+    deliver_event(EVENT_ABOUT_SELECTED);
+}
+
 - (void)quitAfterSelected:(NSMenuItem *)sender {
     if (sender.tag == QUIT_AT_DATE) {
         deliver_event(EVENT_QUIT_DATE_REQUESTED);
@@ -193,7 +199,8 @@ void bloodshot_quit_choice_add(int64_t choice, const uint8_t *title, size_t titl
 
 int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *toggle, const char *zen,
                           const char *standard, const char *pause_locked, const char *pause_battery,
-                          const char *charge_limit, bool charge_limit_available, const char *quit) {
+                          const char *charge_limit, bool charge_limit_available, const char *about,
+                          const char *quit) {
     @autoreleasepool {
         NSApplication *app = [NSApplication sharedApplication];
         [app setActivationPolicy:NSApplicationActivationPolicyAccessory];
@@ -236,6 +243,10 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
         if (charge_limit_available) charge_limit_item.action = @selector(chargeLimitSelected:);
         charge_limit_item.target = target;
         [menu addItem:[NSMenuItem separatorItem]];
+        NSMenuItem *about_item = [menu addItemWithTitle:text(about)
+                                                 action:@selector(aboutSelected:)
+                                          keyEquivalent:@""];
+        about_item.target = target;
         quit_after_item = [menu addItemWithTitle:@"" action:nil keyEquivalent:@""];
         quit_after_item.submenu = quit_after_menu;
         for (NSMenuItem *choice in quit_after_menu.itemArray) choice.target = target;
@@ -265,6 +276,7 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
         pause_locked_item.target = nil;
         pause_battery_item.target = nil;
         charge_limit_item.target = nil;
+        about_item.target = nil;
         for (NSMenuItem *choice in quit_after_menu.itemArray) choice.target = nil;
         quit_item.target = nil;
         [bar removeStatusItem:item];
@@ -417,6 +429,30 @@ void bloodshot_permission_explain(const char *title, const char *message, const 
             deliver_event(EVENT_PERMISSION_DECLINED);
         }
     });
+}
+
+void bloodshot_about_show(const char *credits) {
+    if (current_session == 0) return;
+    NSString *string = text(credits);
+    NSMutableParagraphStyle *centered = [NSMutableParagraphStyle new];
+    centered.alignment = NSTextAlignmentCenter;
+    NSMutableAttributedString *styled = [[NSMutableAttributedString alloc]
+        initWithString:string
+            attributes:@{
+                NSFontAttributeName : [NSFont systemFontOfSize:NSFont.smallSystemFontSize],
+                NSForegroundColorAttributeName : NSColor.labelColor,
+                NSParagraphStyleAttributeName : centered,
+            }];
+    NSDataDetector *links = [NSDataDetector dataDetectorWithTypes:NSTextCheckingTypeLink error:nil];
+    for (NSTextCheckingResult *link in [links matchesInString:string options:0 range:NSMakeRange(0, string.length)]) {
+        [styled addAttribute:NSLinkAttributeName value:link.URL range:link.range];
+    }
+    [NSApp activate];
+    // The empty build number leaves only the version, because both are the same.
+    [NSApp orderFrontStandardAboutPanelWithOptions:@{
+        NSAboutPanelOptionCredits : styled,
+        NSAboutPanelOptionVersion : @"",
+    }];
 }
 
 void bloodshot_battery_settings_open(void) {
