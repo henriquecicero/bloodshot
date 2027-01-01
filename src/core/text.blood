@@ -27,9 +27,9 @@ pub struct LidItem { pub title: str, pub checked: bool, pub available: bool }
 /// The check mark shows the system's own setting, so it is also there when something else changed it.
 pub fn lid_item(session: Session, now: Snapshot) -> LidItem {
     let note = match session.lid {
-        .TurningOn => " (waiting for your password)"
-        .TurningOff => " (waiting for your password)"
-        .Failed => " (could not change it)"
+        .TurningOn => " (waiting for the password)"
+        .TurningOff => " (waiting for the password)"
+        .Failed => " (change failed)"
         _ => if now.has_lid || now.sleep_disabled == .Some(true) { "" } else { " (no lid found)" }
     }
     LidItem {

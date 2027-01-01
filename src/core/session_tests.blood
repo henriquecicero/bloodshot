@@ -380,7 +380,7 @@ test "the lid setting waits for the password, then can be turned off without one
     let session = active(.Zen)
     assert count(step(mut session, .LidToggled, laptop(false)), .PreventLidSleep) == 1
     assert session.lid == .TurningOn
-    assert lid_item(session, laptop(false)).title == "Keep Awake with the Lid Closed (waiting for your password)"
+    assert lid_item(session, laptop(false)).title == "Keep Awake with the Lid Closed (waiting for the password)"
     assert step(mut session, .LidToggled, laptop(false)) == []
     let _ = step(mut session, .LidChanged, laptop(true))
     assert session.lid == .On

@@ -23,24 +23,24 @@ const MENU_QUIT_AT_DATE: str = "At a Date and Time…"
 const MENU_QUIT: std.ffi.CStr = c"Quit Bloodshot"
 
 // The window adds the name, the version and the copyright from Info.plist. The links become clickable.
-const ABOUT_CREDITS: std.ffi.CStr = c"Modified reimplementation (2026) in Blood of Jiggler, Copyright (c) 2021 Ben Haller, GPL-3.0-or-later.\nhttps://github.com/bhaller/Jiggler\n\nSource code:\nhttps://github.com/henriquecicero/bloodshot\n\nThis program comes with absolutely no warranty. It is free software, and you may redistribute it under the terms of the GNU General Public License, version 3 or later.\nhttps://www.gnu.org/licenses/gpl-3.0.html"
+const ABOUT_CREDITS: std.ffi.CStr = c"Modified reimplementation (2026) in Blood of Jiggler, Copyright (c) 2021 Ben Haller, GPL-3.0-or-later.\nhttps://github.com/bhaller/Jiggler\n\nSource code:\nhttps://github.com/henriquecicero/bloodshot\n\nThis program comes with absolutely no warranty. Bloodshot is free software, and may be redistributed under the terms of the GNU General Public License, version 3 or later.\nhttps://www.gnu.org/licenses/gpl-3.0.html"
 
 const UPDATE_NONE_TITLE: std.ffi.CStr = c"Bloodshot is up to date"
 const UPDATE_NEW_TITLE: std.ffi.CStr = c"A new version of Bloodshot is available"
-const UPDATE_NEW_MESSAGE: std.ffi.CStr = c"Version {latest} is available. You have {current}. The download page opens in your browser."
+const UPDATE_NEW_MESSAGE: std.ffi.CStr = c"Version {latest} is available. The installed version is {current}. The download page opens in your browser."
 const UPDATE_FAILED_TITLE: std.ffi.CStr = c"Could not check for updates"
 const UPDATE_FAILED_MESSAGE: std.ffi.CStr = c"Check the internet connection and try again later."
 const UPDATE_OPEN: std.ffi.CStr = c"Open Download Page"
 const UPDATE_DISMISS: std.ffi.CStr = c"Close"
 
 const QUIT_DATE_TITLE: std.ffi.CStr = c"When should Bloodshot quit?"
-const QUIT_DATE_MESSAGE: std.ffi.CStr = c"Choose a date and time in the next 30 days. The Mac can sleep again after that, even if it was kept awake with the lid closed."
+const QUIT_DATE_MESSAGE: std.ffi.CStr = c"Choose a date and time in the next 30 days. The Mac can sleep again after that, even with the lid option on."
 const QUIT_DATE_CONFIRM: std.ffi.CStr = c"Set"
 const QUIT_DATE_CANCEL: std.ffi.CStr = c"Cancel"
 
 // Shown in the password dialog of macOS.
-const LID_PROMPT: std.ffi.CStr = c"Bloodshot wants to keep this Mac awake with the lid closed, even on battery, until you turn the option off. Quitting Bloodshot does not turn it off.\n\nA closed Mac that stays awake can get hot in a bag and run out of battery."
-const LID_RESET_PROMPT: std.ffi.CStr = c"Sleep was turned off outside Bloodshot. Bloodshot wants to turn it back on."
+const LID_PROMPT: std.ffi.CStr = c"Bloodshot wants to keep this Mac awake with the lid closed, even on battery, until the option is turned off. Quitting Bloodshot leaves the option on.\n\nA closed Mac that stays awake can overheat in a bag and drain the battery."
+const LID_RESET_PROMPT: std.ffi.CStr = c"Sleep was turned off outside Bloodshot. Bloodshot wants to turn sleep back on."
 
 // Names of SF Symbols.
 const ICON_AWAKE: std.ffi.CStr = c"eye"
@@ -48,6 +48,6 @@ const ICON_PAUSED: std.ffi.CStr = c"eye.half.closed"
 const ICON_OFF: std.ffi.CStr = c"eye.slash"
 
 const PERMISSION_TITLE: std.ffi.CStr = c"Let Bloodshot move the pointer?"
-const PERMISSION_MESSAGE: std.ffi.CStr = c"In Standard mode, Bloodshot moves the pointer a little when you have been away for the chosen interval, so other apps see activity. It never reads what you type.\n\nmacOS asks for permission in System Settings > Privacy & Security > Device Control and Data Access, called Accessibility on some versions. Until you allow it, Bloodshot only keeps the display on."
+const PERMISSION_MESSAGE: std.ffi.CStr = c"In Standard mode, Bloodshot moves the pointer slightly after the chosen interval without input, so that other apps detect activity. Typed text is never read.\n\nmacOS asks for permission in System Settings > Privacy & Security > Device Control and Data Access, called Accessibility on some versions. Without the permission, Bloodshot only keeps the display on."
 const PERMISSION_CONTINUE: std.ffi.CStr = c"Continue"
 const PERMISSION_DECLINE: std.ffi.CStr = c"Not Now"
