@@ -402,7 +402,7 @@ Bloodshot is distributed under GPL-3.0-or-later. Its behavior is based on Jiggle
 
 - Every source file starts with a short copyright and license notice.
 - Every package includes the license, the credit and the notices of its dependencies.
-- Bloodshot uses its own name, icon and text.
+- Bloodshot uses its own name and text. The icon is a drawing of the eye of Kakashi Hatake, from Naruto.
 
 Main differences from the original: it runs on several systems, CPU usage covers all processors, unknown exclusions pause the app, timed quit counts sleep and does not wait for menus, and the overlay position is always restored.
 
@@ -502,7 +502,7 @@ These are goals, not measurements.
 1. Default CPU threshold: 20% is provisional.
 2. Settings file format on Linux and Windows.
 3. Settings window: Blood's `ui` package or native controls.
-4. Whether to pay for macOS notarization and Windows code signing.
+4. Whether to pay for Windows code signing.
 5. Linux distributions and desktop versions to test.
 6. Idle time on Linux and Windows: evaluate on each system, and on each supported Linux desktop, whether it can be read reliably and whether synthetic input resets it. If it can't, decide there whether Standard needs an option to send input all the time.
 
