@@ -32,6 +32,7 @@ enum {
     EVENT_QUIT_DATE_CHOSEN = 20,
     EVENT_ABOUT_SELECTED = 21,
     EVENT_HELP_SELECTED = 22,
+    EVENT_UPDATES_SELECTED = 23,
 };
 enum { QUIT_AT_DATE = -1 };
 enum { DELIVERED = 0, BUSY = 1, REJECTED = 2 };
@@ -81,7 +82,7 @@ static void deliver_event(int32_t code) {
     deliver(code, 0);
 }
 
-// Used by lid.m.
+// Used by lid.m and updates.m.
 bool bloodshot_app_running(void) {
     return current_session != 0;
 }
@@ -159,6 +160,11 @@ void bloodshot_deliver_event(int32_t code) {
     deliver_event(EVENT_HELP_SELECTED);
 }
 
+- (void)updatesSelected:(id)sender {
+    (void)sender;
+    deliver_event(EVENT_UPDATES_SELECTED);
+}
+
 - (void)quitAfterSelected:(NSMenuItem *)sender {
     if (sender.tag == QUIT_AT_DATE) {
         deliver_event(EVENT_QUIT_DATE_REQUESTED);
@@ -206,7 +212,7 @@ void bloodshot_quit_choice_add(int64_t choice, const uint8_t *title, size_t titl
 int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *toggle, const char *zen,
                           const char *standard, const char *pause_locked, const char *pause_battery,
                           const char *charge_limit, bool charge_limit_available, const char *about,
-                          const char *help, const char *quit) {
+                          const char *updates, const char *help, const char *quit) {
     @autoreleasepool {
         NSApplication *app = [NSApplication sharedApplication];
         [app setActivationPolicy:NSApplicationActivationPolicyAccessory];
@@ -253,6 +259,8 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
                                                  action:@selector(aboutSelected:)
                                           keyEquivalent:@""];
         about_item.target = target;
+        NSMenuItem *updates_item = [menu addItemWithTitle:text(updates) action:@selector(updatesSelected:) keyEquivalent:@""];
+        updates_item.target = target;
         NSMenuItem *help_item = [menu addItemWithTitle:text(help) action:@selector(helpSelected:) keyEquivalent:@""];
         help_item.target = target;
         quit_after_item = [menu addItemWithTitle:@"" action:nil keyEquivalent:@""];
@@ -285,6 +293,7 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
         pause_battery_item.target = nil;
         charge_limit_item.target = nil;
         about_item.target = nil;
+        updates_item.target = nil;
         help_item.target = nil;
         for (NSMenuItem *choice in quit_after_menu.itemArray) choice.target = nil;
         quit_item.target = nil;

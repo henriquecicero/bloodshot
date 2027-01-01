@@ -501,12 +501,13 @@ test "a computer without a lid can't turn the setting on" {
     assert lid_item(session, ready(0, 0)) == no_lid()
 }
 
-test "the charge limit, about and help only open a window, in every state but quitting" {
+test "the charge limit, about, help and updates only open a window, in every state but quitting" {
     for state in [State.Disabled, .Active { since_ms: 0 }, .Paused { reason: .OnBattery }, .Error] {
         let session = Session { state }
         assert step(mut session, .ChargeLimitSelected, ready(0, 0)) == [.OpenBatterySettings]
         assert step(mut session, .AboutSelected, ready(0, 0)) == [.ShowAbout]
         assert step(mut session, .HelpSelected, ready(0, 0)) == [.OpenHelp]
+        assert step(mut session, .UpdatesSelected, ready(0, 0)) == [.CheckForUpdates]
         assert session == Session { state }
     }
     let quitting = Session { state: .Quitting }

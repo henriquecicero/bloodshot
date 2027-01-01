@@ -22,6 +22,7 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
             if can_limit_charge { MENU_CHARGE_LIMIT } else { MENU_NO_CHARGE_LIMIT },
             can_limit_charge,
             MENU_ABOUT,
+            MENU_UPDATES,
             MENU_HELP,
             MENU_QUIT,
         )

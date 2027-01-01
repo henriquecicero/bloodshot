@@ -22,6 +22,7 @@ extern service Bridge {
         charge_limit: std.ffi.CStr,
         charge_limit_available: bool,
         about: std.ffi.CStr,
+        updates: std.ffi.CStr,
         help: std.ffi.CStr,
         quit: std.ffi.CStr,
     ) -> i32 = "bloodshot_app_run"
@@ -71,6 +72,17 @@ extern service Bridge {
     fn show_about(credits: std.ffi.CStr) = "bloodshot_about_show"
     /// Opens the help page of the packaged app in the browser.
     fn open_help() = "bloodshot_help_open"
+    /// Asks GitHub for the latest release without blocking, then shows the result. `new_message` has
+    /// `{latest}` and `{current}` where the versions go. Implemented in `updates.m`.
+    fn check_updates(
+        none_title: std.ffi.CStr,
+        new_title: std.ffi.CStr,
+        new_message: std.ffi.CStr,
+        failed_title: std.ffi.CStr,
+        failed_message: std.ffi.CStr,
+        open: std.ffi.CStr,
+        dismiss: std.ffi.CStr,
+    ) = "bloodshot_updates_check"
     fn open_battery_settings() = "bloodshot_battery_settings_open"
     /// Shows the explanation without blocking, and asks for the permission if the user continues.
     fn explain_permission(
@@ -114,6 +126,7 @@ fn event_from_code(code: i32, value: u64) -> Option<Event> {
         20 => .Some(.QuitDateChosen { in_ms: value })
         21 => .Some(.AboutSelected)
         22 => .Some(.HelpSelected)
+        23 => .Some(.UpdatesSelected)
         _ => .None
     }
 }
@@ -179,6 +192,17 @@ fn deliver(session: u64, event: Event, now: Snapshot) -> i32 needs { Bridge, Poi
                     .OpenBatterySettings => Bridge.open_battery_settings()
                     .ShowAbout => Bridge.show_about(ABOUT_CREDITS)
                     .OpenHelp => Bridge.open_help()
+                    .CheckForUpdates => {
+                        Bridge.check_updates(
+                            UPDATE_NONE_TITLE,
+                            UPDATE_NEW_TITLE,
+                            UPDATE_NEW_MESSAGE,
+                            UPDATE_FAILED_TITLE,
+                            UPDATE_FAILED_MESSAGE,
+                            UPDATE_OPEN,
+                            UPDATE_DISMISS,
+                        )
+                    }
                     .AskQuitDate => {
                         Bridge.ask_quit_date(QUIT_DATE_TITLE, QUIT_DATE_MESSAGE, QUIT_DATE_CONFIRM, QUIT_DATE_CANCEL, MAX_QUIT_MINUTES)
                     }

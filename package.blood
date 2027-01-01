@@ -45,6 +45,7 @@ Package {
             "bloodshot_timer_start"
             "bloodshot_timer_stop"
             "bloodshot_tray_update"
+            "bloodshot_updates_check"
         ]
         macos: Link {
             c_sources: [
@@ -53,6 +54,7 @@ Package {
                 "src/platform/macos/pointer.m"
                 "src/platform/macos/preferences.m"
                 "src/platform/macos/sensors.m"
+                "src/platform/macos/updates.m"
             ]
             c_flags: ["-std=c17", "-fobjc-arc", "-Wall", "-Wextra"]
             frameworks: ["AppKit", "ApplicationServices", "IOKit"]

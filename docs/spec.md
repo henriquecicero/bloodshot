@@ -394,7 +394,7 @@ Two separate questions decide what works: the display server (X11 or Wayland) an
 
 ### 10.3 Updates
 
-The first releases open the releases page in the browser. An optional check over HTTPS, at most once every 24 hours and off by default, may come later. Nothing is downloaded or installed automatically.
+**Check for Updates…** asks the GitHub API for the latest release over HTTPS, only when the user chooses it, and offers to open the releases page. A check by itself, at most once every 24 hours and off by default, may come later. Nothing is downloaded or installed automatically.
 
 ### 10.4 License and origin
 

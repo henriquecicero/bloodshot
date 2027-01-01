@@ -26,6 +26,7 @@ pub enum Event {
     ChargeLimitSelected
     AboutSelected
     HelpSelected
+    UpdatesSelected
     /// 0 turns timed quit off.
     QuitAfterSelected { minutes: u64 }
     QuitDateRequested
@@ -58,6 +59,8 @@ pub enum Effect {
     OpenBatterySettings
     ShowAbout
     OpenHelp
+    /// Ask whether there is a newer version, and say what was found.
+    CheckForUpdates
     /// Ask for the date and time to quit.
     AskQuitDate
     SaveSettings { settings: Settings }
@@ -156,6 +159,7 @@ pub fn step(mut session: Session, event: Event, now: Snapshot) -> Vec<Effect> {
         .ChargeLimitSelected => [.OpenBatterySettings]
         .AboutSelected => [.ShowAbout]
         .HelpSelected => [.OpenHelp]
+        .UpdatesSelected => [.CheckForUpdates]
         .QuitAfterSelected { minutes } => {
             let chosen = quit_after(minutes, now)
             if minutes != 0 && chosen == .None { return [] }
