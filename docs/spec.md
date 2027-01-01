@@ -448,9 +448,11 @@ Checked on 1 January 2027 on a Galaxy A12 (Android 12), a Galaxy Tab S7 (Android
 
 Checked with the first version, before the change from the window to the timeout: the button in the notification, and **Add to Quick Settings** on the A36.
 
-The same devices also passed these checks: the pause at 15% with a simulated charge, a timed quit of 5 minutes up to its start, and the widget, added from the app and tapped. The tap without the permission was checked on the A36 only.
+The same devices also passed these checks: the pause at 15% with a simulated charge, a timed quit of 5 minutes up to its start, and the widget, added from the app and tapped. The tap without the permission was checked on the A36 and the A12.
 
-Not checked yet: turning the device off without a restart, Android 9 to 11, devices of other makers, hours of continuous use, the end of a timed quit on a device, a request to turn on from the lock screen, and the permission for a package installed from a file: recent versions of Android may block it until it is allowed in the app's system page. The tests installed the app with `adb`.
+The signed package of version 0.2.0 was installed with `adb` on the A12 and the Tab S7, and from a file, with My Files, on the A36. There, Google Play Protect asked to scan the app, found it safe and let the installation continue. The permission to modify system settings was not blocked, and the app, the tile and the widget worked.
+
+Not checked yet: turning the device off without a restart, Android 9 to 11, devices of other makers, hours of continuous use, the end of a timed quit on a device, and a request to turn on from the lock screen.
 
 ### 11.4 Distribution
 

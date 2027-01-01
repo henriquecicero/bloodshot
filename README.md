@@ -49,7 +49,7 @@ The app is signed and notarized by Apple.
 ### Android
 
 1. On the device, download the `.apk` file from the [latest release](https://github.com/henriquecicero/bloodshot/releases/latest) and open the file.
-2. Allow the browser or the file manager to install apps, if Android asks.
+2. Allow the browser or the file manager to install apps, if Android asks. Google Play Protect may also ask to scan the app first.
 3. Open Bloodshot and allow **Modify system settings**. The app uses the permission only to change the screen timeout.
 
 ## Build from source
