@@ -7,6 +7,7 @@
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org): a lowercase `type: subject` with no scope, such as `feat: port the blog from the react site`, `fix: …` or `docs: …`.
 - Group commits by context: each commit holds one logical change, and unrelated changes go in separate commits.
 - Don't use emojis.
+- Automate the taps on phones and tablets (Android and iPhone, simulators and emulators too) with Argent (the `argent` command). Don't give me steps to tap by hand when Argent can do them.
 - Everything in the repository must be in English: code, comments, docs, commit messages and file names.
 
 - **The project uses [semantic versions](https://semver.org)**.
