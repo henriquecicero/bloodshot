@@ -54,7 +54,7 @@ The app is signed and notarized by Apple.
 
 ## Build from source
 
-The build requires the Xcode Command Line Tools and [Blood](https://blood-lang.org/), a programming language in early development. The project is pinned to version 0.0.28, and Blood offers to download that version if a different one is installed.
+The build requires the Xcode Command Line Tools and [Blood](https://blood-lang.org/), a programming language in early development. The project is pinned to version 0.0.30.
 
 ```sh
 brew install anomalyco/tap/blood

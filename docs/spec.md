@@ -372,9 +372,9 @@ Two separate questions decide what works: the display server (X11 or Wayland) an
 
 ### 10.1 Toolchain
 
-- Blood is pinned to 0.0.28 by the `toolchain` field of `package.blood`. Commit `package.lock` once there are dependencies.
+- Blood is pinned to 0.0.30 by the `toolchain` field of `package.blood`. Commit `package.lock` once there are dependencies.
 - Blood is an early pre-alpha, so upgrading the compiler is a separate task with its own tests.
-- On macOS, install the compiler with `brew install anomalyco/tap/blood`. Homebrew may install a newer version; Blood then offers to download the pinned one.
+- On macOS, install the compiler with `brew install anomalyco/tap/blood`. Homebrew may install a newer version, and a newer version may refuse an older pin.
 - Continuous integration builds and tests the core and each adapter on macOS, Linux and Windows machines. A platform without a passing run is not announced as supported.
 
 ### 10.2 Packages
