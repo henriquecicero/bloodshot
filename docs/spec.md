@@ -382,6 +382,7 @@ Two separate questions decide what works: the display server (X11 or Wayland) an
 | Platform | Package | Notes |
 |---|---|---|
 | macOS | `Bloodshot.app` in a disk image, inside a zip that keeps the icon of the image | Developer ID signature and notarization; `LSUIElement` set |
+| Android | `.apk` | See section 11.4 |
 | Linux | `.tar.gz` first | Flatpak and distribution packages later |
 | Windows | `.zip` first | Unsigned builds may trigger a SmartScreen warning |
 
@@ -453,7 +454,11 @@ Not checked yet: turning the device off without a restart, Android 9 to 11, devi
 
 ### 11.4 Distribution
 
-Distribution would be through GitHub Releases or F-Droid. `scripts/build-android-app.sh` builds `dist/Bloodshot.apk` for local use only, signed with the debug key that Android tools share. A release needs a key of its own: later versions must be signed with the same one.
+- The package is published on GitHub Releases, next to the one for macOS and with the same version, because the update check of the macOS app reads the latest release of the repository.
+- `scripts/build-android-app.sh` builds `dist/Bloodshot.apk` for local use only, signed with the debug key that Android tools share.
+- `scripts/release-android-app.sh` builds the package of a release and its checksum, only from a clean working tree. It publishes nothing.
+- `scripts/create-android-key.sh` creates the key of the releases, once. Every later version must be signed with the same one, so the file and its password need a copy outside the Mac that builds them. Neither belongs in the repository.
+- A package with one key cannot update an app installed with the other.
 
 ## 12. Stages
 
