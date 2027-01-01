@@ -397,7 +397,9 @@ Two separate questions decide what works: the display server (X11 or Wayland) an
 
 ### 10.4 License and origin
 
-Bloodshot is distributed under GPL-3.0-or-later. Its behavior is based on Jiggler, by Ben Haller, under the same license; several constants, formulas and rules in this document come from it. The credit is in `README.md` and must also appear in the About window.
+Bloodshot is distributed under GPL-3.0-or-later. `README.md` and the About window list the apps that inspired it, such as Jiggler.
+
+Up to version 0.1.0, the pointer movement of the Standard mode was adapted from Jiggler, Copyright (c) 2021 Ben Haller, GPL-3.0-or-later. Section 6.1 describes the design that replaced it.
 
 - Every source file starts with a short copyright and license notice.
 - Every package includes the license, the credit and the notices of its dependencies.

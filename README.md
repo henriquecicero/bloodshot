@@ -73,5 +73,9 @@ Licensed under the [GNU General Public License v3.0 or later](LICENSE).
 
 ## Credits
 
-- Modified reimplementation (2026) in [Blood](https://blood-lang.org/) of [Jiggler](https://github.com/bhaller/Jiggler), Copyright (c) 2021 Ben Haller, GPL-3.0-or-later.
-- The disk image shows the [Blood](https://blood-lang.org/) logo, Copyright (c) 2026 Anomaly. The MIT license of Blood is in the [third-party notices](THIRD-PARTY-NOTICES.md).
+The disk image shows the [Blood](https://blood-lang.org/) logo, Copyright (c) 2026 Anomaly. The MIT license of Blood is in the [third-party notices](THIRD-PARTY-NOTICES.md).
+
+### Inspired by
+
+- macOS: [Jiggler](https://github.com/bhaller/Jiggler)
+- Android: [Keep Screen On](https://github.com/elastic-rock/KeepScreenOn), [KeepOn](https://github.com/twentynine78/KeepOn), [Caffeinate](https://github.com/abdalmoniem/Caffeinate), [Caff](https://f-droid.org/en/packages/cc.goll.caff/) and [Robusta](https://github.com/davidtakac/robusta)

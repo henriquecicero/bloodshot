@@ -23,7 +23,7 @@ const MENU_QUIT_AT_DATE: str = "At a Date and Time…"
 const MENU_QUIT: std.ffi.CStr = c"Quit Bloodshot"
 
 // The window adds the name, the version and the copyright from Info.plist. The links become clickable.
-const ABOUT_CREDITS: std.ffi.CStr = c"Modified reimplementation (2026) in Blood of Jiggler, Copyright (c) 2021 Ben Haller, GPL-3.0-or-later.\nhttps://github.com/bhaller/Jiggler\n\nSource code:\nhttps://github.com/henriquecicero/bloodshot\n\nThis program comes with absolutely no warranty. Bloodshot is free software, and may be redistributed under the terms of the GNU General Public License, version 3 or later.\nhttps://www.gnu.org/licenses/gpl-3.0.html"
+const ABOUT_CREDITS: std.ffi.CStr = c"Inspired by Jiggler.\nhttps://github.com/bhaller/Jiggler\n\nSource code:\nhttps://github.com/henriquecicero/bloodshot\n\nThis program comes with absolutely no warranty. Bloodshot is free software, and may be redistributed under the terms of the GNU General Public License, version 3 or later.\nhttps://www.gnu.org/licenses/gpl-3.0.html"
 
 const UPDATE_NONE_TITLE: std.ffi.CStr = c"Bloodshot is up to date"
 const UPDATE_NEW_TITLE: std.ffi.CStr = c"A new version of Bloodshot is available"
