@@ -23,6 +23,8 @@ pub struct Rect { pub x: f64, pub y: f64, pub width: f64, pub height: f64 }
 pub struct Snapshot {
     /// From a monotonic clock.
     pub now_ms: u64 = 0
+    /// From a monotonic clock that also counts sleep. Only for timed quit.
+    pub continuous_ms: u64 = 0
     pub idle_ms: Option<u64> = .None
     pub screen: LockState = .Unknown
     pub power_source: PowerSource = .Unknown

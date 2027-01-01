@@ -1,0 +1,44 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace bloodshot
+
+/// 30 days.
+pub const MAX_QUIT_MINUTES: u64 = 43_200
+/// In minutes.
+pub const QUIT_PRESETS: [u64; 5] = [30, 60, 120, 240, 480]
+
+const MINUTE: u64 = 60_000
+
+@derive(Copy, Eq, Show)
+pub enum QuitChoice { Off, After { minutes: u64 }, AtDate }
+
+/// When the app quits by itself. Never saved.
+@derive(Copy, Eq, Show)
+pub struct TimedQuit {
+    pub choice: QuitChoice
+    /// On the clock that includes sleep.
+    pub at_ms: u64
+}
+
+/// `.None` if the time is out of range.
+pub fn quit_after(minutes: u64, now: Snapshot) -> Option<TimedQuit> {
+    if minutes < 1 || minutes > MAX_QUIT_MINUTES { return .None }
+    .Some(TimedQuit { choice: .After { minutes }, at_ms: now.continuous_ms + minutes * MINUTE })
+}
+
+/// A date is kept as the time left until it, so changing the system clock later has no effect.
+pub fn quit_at_date(in_ms: u64, now: Snapshot) -> Option<TimedQuit> {
+    if in_ms < 1 || in_ms > MAX_QUIT_MINUTES * MINUTE { return .None }
+    .Some(TimedQuit { choice: .AtDate, at_ms: now.continuous_ms + in_ms })
+}
+
+pub fn is_quit_due(quit: Option<TimedQuit>, now: Snapshot) -> bool {
+    match quit { .Some(chosen) => now.continuous_ms >= chosen.at_ms, .None => false }
+}
+
+/// Rounded up, so that it never shows 0 before the app quits.
+pub fn seconds_left(quit: TimedQuit, now: Snapshot) -> u64 {
+    if now.continuous_ms >= quit.at_ms { return 0 }
+    (quit.at_ms - now.continuous_ms + 999) / 1000
+}

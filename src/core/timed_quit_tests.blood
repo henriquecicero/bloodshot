@@ -1,0 +1,132 @@
+// Copyright (C) 2026 Henrique Cícero
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace bloodshot
+
+/// The clock that stops during sleep stays at zero, to show that it isn't used.
+fn at(continuous_ms: u64) -> Snapshot { Snapshot { continuous_ms, ..ready(0, 0) } }
+
+fn has(effects: Vec<Effect>, wanted: Effect) -> bool {
+    for effect in effects { if effect == wanted { return true } }
+    false
+}
+
+fn quitting_after(minutes: u64) -> Session {
+    let session = active(.Zen)
+    let _ = step(mut session, .QuitAfterSelected { minutes }, at(0))
+    session
+}
+
+test "the time left is rounded up, and the last minute is counted in seconds" {
+    let session = quitting_after(30)
+    let cases = [
+        (0u64, "30 min"),
+        (MINUTE - 1, "30 min"),
+        (MINUTE, "29 min"),
+        (28 * MINUTE + 1_000, "2 min"),
+        (29 * MINUTE, "1 min"),
+        (29 * MINUTE + 1, "1 min"),
+        (29 * MINUTE + 1_000, "59 s"),
+        (30 * MINUTE - 1, "1 s"),
+    ]
+    for (ms, text) in cases { assert quit_item(session, at(ms)).title == "Quit After: $text left" }
+}
+
+test "the app quits at the deadline, before any other action" {
+    let session = quitting_after(30)
+    session.settings.mode = .Standard
+    assert !has(step(mut session, .TimerFired, at(30 * MINUTE - 1)), .StopApp)
+    let due = Snapshot { continuous_ms: 30 * MINUTE, ..ready(60_000, 60_000) }
+    assert step(mut session, .TimerFired, due) == [.StopTimer, .ReleasePower, .StopApp]
+    assert session.state == .Quitting
+}
+
+test "a deadline that passed during sleep quits on waking" {
+    let session = quitting_after(30)
+    assert has(step(mut session, .TimerFired, at(600 * MINUTE)), .StopApp)
+}
+
+test "timed quit turns the lid setting off, unlike quitting by hand" {
+    let session = quitting_after(30)
+    session.lid = .On
+    assert has(step(mut session, .TimerFired, at(30 * MINUTE)), .AllowLidSleep)
+
+    let by_hand = quitting_after(30)
+    by_hand.lid = .On
+    assert !has(step(mut by_hand, .QuitSelected, at(0)), .AllowLidSleep)
+}
+
+test "a pause doesn't stop timed quit" {
+    let session = quitting_after(30)
+    let paused = Snapshot { screen: .Locked, ..at(MINUTE) }
+    let _ = step(mut session, .TimerFired, paused)
+    assert session.state is .Paused { .. }
+    assert has(step(mut session, .TimerFired, Snapshot { screen: .Locked, ..at(30 * MINUTE) }), .StopApp)
+}
+
+test "a failed power request doesn't stop timed quit" {
+    let session = quitting_after(30)
+    assert !has(step(mut session, .PowerFailed, at(MINUTE)), .StopTimer)
+    assert session.state == .Error
+    assert step(mut session, .TimerFired, at(30 * MINUTE)) == [.StopTimer, .StopApp]
+
+    // Choosing it after the failure needs the timer again, and choosing Off stops it.
+    let failed = active(.Zen)
+    let _ = step(mut failed, .PowerFailed, at(0))
+    assert has(step(mut failed, .QuitAfterSelected { minutes: 30 }, at(0)), .StartTimer)
+    assert has(step(mut failed, .QuitAfterSelected { minutes: 0 }, at(0)), .StopTimer)
+}
+
+test "off and the main switch cancel timed quit" {
+    for event in [Event.QuitAfterSelected { minutes: 0 }, .ToggleSelected] {
+        let session = quitting_after(30)
+        let _ = step(mut session, event, at(0))
+        assert session.quit == .None
+        assert !has(step(mut session, .TimerFired, at(30 * MINUTE)), .StopApp)
+    }
+}
+
+test "choosing a time again starts over" {
+    let session = quitting_after(30)
+    let _ = step(mut session, .QuitAfterSelected { minutes: 30 }, at(20 * MINUTE))
+    assert !has(step(mut session, .TimerFired, at(49 * MINUTE)), .StopApp)
+    assert has(step(mut session, .TimerFired, at(50 * MINUTE)), .StopApp)
+}
+
+test "an invalid time, or one chosen while off, changes nothing" {
+    let session = active(.Zen)
+    assert step(mut session, .QuitAfterSelected { minutes: 43_201 }, at(0)) == []
+    for in_ms in [0u64, 43_200 * MINUTE + 1] {
+        assert step(mut session, .QuitDateChosen { in_ms }, at(0)) == []
+    }
+    assert session.quit == .None
+    let off = Session { settings: Settings { enabled: false } }
+    for event in [Event.QuitAfterSelected { minutes: 30 }, .QuitDateRequested, .QuitDateChosen { in_ms: 5 }] {
+        assert step(mut off, event, at(0)) == []
+    }
+    assert !quit_item(off, at(0)).available
+}
+
+test "the menu shows the time left" {
+    let session = quitting_after(120)
+    assert quit_item(session, at(0)) == QuitItem { title: "Quit After: 2 h left", choice: .After { minutes: 120 }, available: true }
+    assert quit_item(session, at(31 * MINUTE)).title == "Quit After: 1 h 29 min left"
+    assert quit_item(session, at(119 * MINUTE + 1)).title == "Quit After: 1 min left"
+    assert quit_item(active(.Zen), at(0)).title == "Quit After: Off"
+}
+
+test "a date quits at the exact time, not at a whole minute" {
+    let session = active(.Zen)
+    assert step(mut session, .QuitDateRequested, at(0)) == [.AskQuitDate]
+    assert session.quit == .None
+    let _ = step(mut session, .QuitDateChosen { in_ms: 90_500 }, at(1_000))
+    assert quit_item(session, at(1_000)) == QuitItem { title: "Quit After: 2 min left", choice: .AtDate, available: true }
+    assert !has(step(mut session, .TimerFired, at(91_499)), .StopApp)
+    assert has(step(mut session, .TimerFired, at(91_500)), .StopApp)
+}
+
+test "long times are shown in days" {
+    for (minutes, text) in [(1_440u64, "1 d"), (1_445, "1 d 5 min"), (4_505, "3 d 3 h 5 min"), (43_200, "30 d"), (60, "1 h")] {
+        assert time_left_text(minutes * 60) == text
+    }
+}

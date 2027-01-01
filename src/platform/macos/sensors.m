@@ -9,6 +9,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <time.h>
 
 #if !__has_feature(objc_arc)
 #error "sensors.m requires -fobjc-arc"
@@ -108,6 +109,11 @@ uint64_t bloodshot_displays_read(double *bounds, size_t bounds_len) {
         written++;
     }
     return written;
+}
+
+uint64_t bloodshot_continuous_ms(void) {
+    // Unlike CLOCK_UPTIME_RAW, this clock goes on during sleep.
+    return clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) / NSEC_PER_MSEC;
 }
 
 bool bloodshot_button_held(void) {

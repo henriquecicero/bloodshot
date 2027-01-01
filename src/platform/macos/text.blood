@@ -15,7 +15,14 @@ const MENU_PAUSE_LOCKED: std.ffi.CStr = c"Pause When the Screen Is Locked"
 const MENU_PAUSE_BATTERY: std.ffi.CStr = c"Pause on Battery Power"
 const MENU_CHARGE_LIMIT: std.ffi.CStr = c"Battery Charge Limit…"
 const MENU_NO_CHARGE_LIMIT: std.ffi.CStr = c"Battery Charge Limit (needs a battery and macOS 26.4)"
+const MENU_QUIT_AFTER_OFF: str = "Off"
+const MENU_QUIT_AT_DATE: str = "At a Date and Time…"
 const MENU_QUIT: std.ffi.CStr = c"Quit Bloodshot"
+
+const QUIT_DATE_TITLE: std.ffi.CStr = c"When should Bloodshot quit?"
+const QUIT_DATE_MESSAGE: std.ffi.CStr = c"Choose a date and time in the next 30 days. The Mac can sleep again after that, even if it was kept awake with the lid closed."
+const QUIT_DATE_CONFIRM: std.ffi.CStr = c"Set"
+const QUIT_DATE_CANCEL: std.ffi.CStr = c"Cancel"
 
 // Shown in the password dialog of macOS.
 const LID_PROMPT: std.ffi.CStr = c"Bloodshot wants to keep this Mac awake with the lid closed, even on battery, until you turn the option off. Quitting Bloodshot does not turn it off.\n\nA closed Mac that stays awake can get hot in a bag and run out of battery."

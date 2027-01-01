@@ -27,7 +27,11 @@ enum {
     EVENT_LID_TOGGLED = 12,
     EVENT_MENU_OPENED = 16,
     EVENT_CHARGE_LIMIT_SELECTED = 17,
+    EVENT_QUIT_AFTER_SELECTED = 18,
+    EVENT_QUIT_DATE_REQUESTED = 19,
+    EVENT_QUIT_DATE_CHOSEN = 20,
 };
+enum { QUIT_AT_DATE = -1 };
 enum { DELIVERED = 0, BUSY = 1, REJECTED = 2 };
 
 // Implemented in pointer.m.
@@ -50,10 +54,14 @@ static NSMenuItem *interval_item = nil;
 static NSMenu *interval_menu = nil;
 static NSMenuItem *pause_locked_item = nil;
 static NSMenuItem *pause_battery_item = nil;
+static NSMenuItem *quit_after_item = nil;
+static NSMenu *quit_after_menu = nil;
 static NSTimer *timer = nil;
 static NSTimer *burst_timer = nil;
 static id<NSObject> activity = nil;
 static NSAlert *permission_alert = nil;
+static NSAlert *quit_date_alert = nil;
+static NSDate *quit_date = nil;
 static IOPMAssertionID power_assertion = kIOPMNullAssertionID;
 
 static void deliver(int32_t code, uint64_t value) {
@@ -139,6 +147,14 @@ void bloodshot_deliver_event(int32_t code) {
     deliver_event(EVENT_CHARGE_LIMIT_SELECTED);
 }
 
+- (void)quitAfterSelected:(NSMenuItem *)sender {
+    if (sender.tag == QUIT_AT_DATE) {
+        deliver_event(EVENT_QUIT_DATE_REQUESTED);
+    } else {
+        deliver(EVENT_QUIT_AFTER_SELECTED, (uint64_t)sender.tag);
+    }
+}
+
 - (void)quitSelected:(id)sender {
     (void)sender;
     deliver_event(EVENT_QUIT_SELECTED);
@@ -165,6 +181,14 @@ void bloodshot_interval_add(uint64_t seconds, const uint8_t *title, size_t title
     if (interval_menu == nil) interval_menu = [NSMenu new];
     NSMenuItem *item = [interval_menu addItemWithTitle:string action:@selector(intervalSelected:) keyEquivalent:@""];
     item.tag = (NSInteger)seconds;
+}
+
+void bloodshot_quit_choice_add(int64_t choice, const uint8_t *title, size_t title_len) {
+    NSString *string = [[NSString alloc] initWithBytes:title length:title_len encoding:NSUTF8StringEncoding];
+    if (string == nil) return;
+    if (quit_after_menu == nil) quit_after_menu = [NSMenu new];
+    NSMenuItem *item = [quit_after_menu addItemWithTitle:string action:nil keyEquivalent:@""];
+    item.tag = (NSInteger)choice;
 }
 
 int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *toggle, const char *zen,
@@ -212,6 +236,9 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
         if (charge_limit_available) charge_limit_item.action = @selector(chargeLimitSelected:);
         charge_limit_item.target = target;
         [menu addItem:[NSMenuItem separatorItem]];
+        quit_after_item = [menu addItemWithTitle:@"" action:nil keyEquivalent:@""];
+        quit_after_item.submenu = quit_after_menu;
+        for (NSMenuItem *choice in quit_after_menu.itemArray) choice.target = target;
         NSMenuItem *quit_item = [menu addItemWithTitle:text(quit)
                                                 action:@selector(quitSelected:)
                                          keyEquivalent:@"q"];
@@ -238,6 +265,7 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
         pause_locked_item.target = nil;
         pause_battery_item.target = nil;
         charge_limit_item.target = nil;
+        for (NSMenuItem *choice in quit_after_menu.itemArray) choice.target = nil;
         quit_item.target = nil;
         [bar removeStatusItem:item];
         status_item = nil;
@@ -251,6 +279,8 @@ int32_t bloodshot_app_run(uint64_t session, const char *app_name, const char *to
         interval_menu = nil;
         pause_locked_item = nil;
         pause_battery_item = nil;
+        quit_after_item = nil;
+        quit_after_menu = nil;
         app_title = nil;
         return 0;
     }
@@ -283,14 +313,16 @@ void bloodshot_app_stop(void) {
 void bloodshot_tray_update(bool enabled, bool standard, bool pause_locked, bool pause_battery,
                            uint64_t interval_seconds, const uint8_t *interval, size_t interval_len,
                            const char *symbol_name, const uint8_t *status, size_t status_len,
-                           const uint8_t *lid, size_t lid_len, bool lid_checked, bool lid_available) {
+                           const uint8_t *lid, size_t lid_len, bool lid_checked, bool lid_available,
+                           const uint8_t *quit, size_t quit_len, int64_t quit_choice, bool quit_available) {
     if (current_session == 0) return;
     NSString *line = [[NSString alloc] initWithBytes:status length:status_len encoding:NSUTF8StringEncoding];
     NSString *interval_title = [[NSString alloc] initWithBytes:interval
                                                         length:interval_len
                                                       encoding:NSUTF8StringEncoding];
     NSString *lid_title = [[NSString alloc] initWithBytes:lid length:lid_len encoding:NSUTF8StringEncoding];
-    if (line == nil || interval_title == nil || lid_title == nil) return;
+    NSString *quit_title = [[NSString alloc] initWithBytes:quit length:quit_len encoding:NSUTF8StringEncoding];
+    if (line == nil || interval_title == nil || lid_title == nil || quit_title == nil) return;
 
     status_line.title = line;
     toggle_item.state = enabled ? NSControlStateValueOn : NSControlStateValueOff;
@@ -305,6 +337,12 @@ void bloodshot_tray_update(bool enabled, bool standard, bool pause_locked, bool 
     for (NSMenuItem *choice in interval_menu.itemArray) {
         bool chosen = (uint64_t)choice.tag == interval_seconds;
         choice.state = chosen ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+    quit_after_item.title = quit_title;
+    for (NSMenuItem *choice in quit_after_menu.itemArray) {
+        bool chosen = choice.tag == quit_choice;
+        choice.state = chosen ? NSControlStateValueOn : NSControlStateValueOff;
+        choice.action = quit_available ? @selector(quitAfterSelected:) : nil;
     }
 
     NSStatusBarButton *button = status_item.button;
@@ -385,6 +423,52 @@ void bloodshot_battery_settings_open(void) {
     if (current_session == 0) return;
     NSURL *url = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.Battery-Settings.extension"];
     if (![[NSWorkspace sharedWorkspace] openURL:url]) NSLog(@"Bloodshot: could not open the Battery settings");
+}
+
+static NSDate *whole_minute(NSDate *date) {
+    return [NSDate dateWithTimeIntervalSinceReferenceDate:floor(date.timeIntervalSinceReferenceDate / 60) * 60];
+}
+
+// Queued for the same reason as the permission alert.
+void bloodshot_quit_date_ask(const char *title, const char *message, const char *confirm, const char *cancel,
+                             uint64_t max_minutes) {
+    if (current_session == 0) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (current_session == 0 || quit_date_alert != nil) return;
+        NSDatePicker *picker = [NSDatePicker new];
+        picker.datePickerStyle = NSDatePickerStyleTextFieldAndStepper;
+        picker.datePickerElements = NSDatePickerElementFlagYearMonthDay | NSDatePickerElementFlagHourMinute;
+        picker.presentsCalendarOverlay = YES;
+        picker.accessibilityLabel = text(title);
+        // The last choice, if it is still ahead, or an hour from now.
+        NSDate *start = quit_date.timeIntervalSinceNow > 0 ? quit_date : [NSDate dateWithTimeIntervalSinceNow:3600];
+        picker.dateValue = whole_minute(start);
+        [picker sizeToFit];
+
+        quit_date_alert = [NSAlert new];
+        quit_date_alert.messageText = text(title);
+        quit_date_alert.informativeText = text(message);
+        [quit_date_alert addButtonWithTitle:text(confirm)];
+        [quit_date_alert addButtonWithTitle:text(cancel)];
+        quit_date_alert.accessoryView = picker;
+        quit_date_alert.window.initialFirstResponder = picker;
+        [NSApp activate];
+
+        NSModalResponse response;
+        NSTimeInterval seconds;
+        do {
+            picker.minDate = [whole_minute([NSDate date]) dateByAddingTimeInterval:60];
+            picker.maxDate = whole_minute([NSDate dateWithTimeIntervalSinceNow:(NSTimeInterval)max_minutes * 60]);
+            response = [quit_date_alert runModal];
+            seconds = whole_minute(picker.dateValue).timeIntervalSinceNow;
+            // The chosen minute may pass while the dialog is open. Then it asks again.
+        } while (response == NSAlertFirstButtonReturn && seconds <= 0);
+        if (response == NSAlertFirstButtonReturn) {
+            quit_date = whole_minute(picker.dateValue);
+            deliver(EVENT_QUIT_DATE_CHOSEN, (uint64_t)ceil(seconds * 1000));
+        }
+        quit_date_alert = nil;
+    });
 }
 
 int32_t bloodshot_power_acquire(const char *reason) {

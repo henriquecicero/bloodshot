@@ -39,6 +39,34 @@ pub fn lid_item(session: Session, now: Snapshot) -> LidItem {
     }
 }
 
+/// How the menu shows timed quit.
+@derive(Eq, Show)
+pub struct QuitItem { pub title: str, pub choice: QuitChoice, pub available: bool }
+
+pub fn quit_item(session: Session, now: Snapshot) -> QuitItem {
+    let available = session.settings.enabled
+    match session.quit {
+        .Some(quit) => QuitItem {
+            title: "Quit After: ${time_left_text(seconds_left(quit, now))} left",
+            choice: quit.choice,
+            available,
+        }
+        .None => QuitItem { title: "Quit After: Off", choice: .Off, available }
+    }
+}
+
+/// Rounds up to the minute and leaves out the parts that are zero, such as `1 d 5 min`. The last minute
+/// is counted in seconds.
+fn time_left_text(seconds: u64) -> str {
+    if seconds < 60 { return "$seconds s" }
+    let minutes = (seconds + 59) / 60
+    let text = ""
+    for (n, unit) in [(minutes / 1440, "d"), (minutes / 60 % 24, "h"), (minutes % 60, "min")] {
+        if n > 0 { text = if text == "" { "$n $unit" } else { "$text $n $unit" } }
+    }
+    text
+}
+
 fn pause_text(reason: PauseReason) -> str {
     match reason {
         .ScreenLocked => "the screen is locked"

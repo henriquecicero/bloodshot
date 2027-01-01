@@ -24,6 +24,10 @@ pub enum Event {
     LidDeclined
     LidFailed
     ChargeLimitSelected
+    /// 0 turns timed quit off.
+    QuitAfterSelected { minutes: u64 }
+    QuitDateRequested
+    QuitDateChosen { in_ms: u64 }
     MenuOpened
     TimerFired
     BurstTimerFired
@@ -50,8 +54,10 @@ pub enum Effect {
     ResetLidSleep
     /// Show the system's own charge limit. Bloodshot never changes it.
     OpenBatterySettings
+    /// Ask for the date and time to quit.
+    AskQuitDate
     SaveSettings { settings: Settings }
-    UpdateTray { settings: Settings, icon: TrayIcon, status: str, lid: LidItem }
+    UpdateTray { settings: Settings, icon: TrayIcon, status: str, lid: LidItem, quit: QuitItem }
     StopApp
 }
 
@@ -76,6 +82,7 @@ pub struct Session {
     pub settings: Settings = Settings {}
     /// Independent of the pauses. It ends with the main switch, but not when the app quits.
     pub lid: LidState = .Released
+    pub quit: Option<TimedQuit> = .None
     /// Whether the user has been idle for a whole interval and hasn't returned since.
     pub user_away: bool = false
     /// Where the user left the pointer. Bursts stay around it, so they never drift away.
@@ -108,6 +115,7 @@ pub fn step(mut session: Session, event: Event, now: Snapshot) -> Vec<Effect> {
             } else {
                 effects.append_move(release_lid(mut session))
                 effects.append_move(release(mut session))
+                session.quit = .None
                 session.state = .Disabled
                 effects.push(update_tray(session, now))
             }
@@ -142,13 +150,29 @@ pub fn step(mut session: Session, event: Event, now: Snapshot) -> Vec<Effect> {
         .LidDeclined => finish_lid(mut session, .Released, now)
         .LidFailed => finish_lid(mut session, .Failed, now)
         .ChargeLimitSelected => [.OpenBatterySettings]
+        .QuitAfterSelected { minutes } => {
+            let chosen = quit_after(minutes, now)
+            if minutes != 0 && chosen == .None { return [] }
+            set_quit(mut session, chosen, now)
+        }
+        .QuitDateRequested => if session.settings.enabled { [.AskQuitDate] } else { [] }
+        .QuitDateChosen { in_ms } => {
+            let chosen = quit_at_date(in_ms, now)
+            if chosen == .None { return [] }
+            set_quit(mut session, chosen, now)
+        }
         .MenuOpened => {
             let effects = notice_lid_reset(mut session, now)
             effects.push(update_tray(session, now))
             effects
         }
         .TimerFired => {
-            if !is_running(session) { return [] }
+            if is_quit_due(session.quit, now) {
+                let effects = release_lid(mut session)
+                effects.append_move(quit(mut session))
+                return effects
+            }
+            if !needs_timer(session) { return [] }
             let effects = notice_lid_reset(mut session, now)
             effects.append_move(pause_or_resume(mut session, now))
             effects.append_move(run_cycle(mut session, now))
@@ -158,17 +182,15 @@ pub fn step(mut session: Session, event: Event, now: Snapshot) -> Vec<Effect> {
         .BurstTimerFired => next_move(mut session, now)
         .PowerFailed => {
             let effects = cancel_burst(mut session)
-            effects.push(.StopTimer)
             session.state = .Error
+            if !needs_timer(session) { effects.push(.StopTimer) }
             effects.push(update_tray(session, now))
             effects
         }
         .QuitSelected => {
             // A request still waiting for the password is given up, but one in force stays.
             let effects = if session.lid == .TurningOn { release_lid(mut session) } else { [] }
-            effects.append_move(release(mut session))
-            session.state = .Quitting
-            effects.push(.StopApp)
+            effects.append_move(quit(mut session))
             effects
         }
     }
@@ -215,6 +237,24 @@ fn pause_or_resume(mut session: Session, now: Snapshot) -> Vec<Effect> {
     }
     if was_active { [] } else { hold_power(mut session, now) }
 }
+
+fn quit(mut session: Session) -> Vec<Effect> {
+    let effects = release(mut session)
+    session.state = .Quitting
+    effects.push(.StopApp)
+    effects
+}
+
+/// Only while the main switch is on, because switching off cancels it.
+fn set_quit(mut session: Session, chosen: Option<TimedQuit>, now: Snapshot) -> Vec<Effect> {
+    if !session.settings.enabled { return [] }
+    session.quit = chosen
+    // Already as it should be, except after an error.
+    [if needs_timer(session) { .StartTimer } else { .StopTimer }, update_tray(session, now)]
+}
+
+/// Timed quit goes on after an error, when nothing else needs the timer.
+fn needs_timer(session: Session) -> bool { is_running(session) || session.quit is .Some(_) }
 
 fn is_running(session: Session) -> bool {
     session.state is .Active { .. } || session.state is .Paused { .. }
@@ -292,7 +332,7 @@ pub fn can_toggle_lid(session: Session, now: Snapshot) -> bool {
 
 fn release(mut session: Session) -> Vec<Effect> {
     let effects = cancel_burst(mut session)
-    if is_running(session) { effects.push(.StopTimer) }
+    if needs_timer(session) { effects.push(.StopTimer) }
     if session.state is .Active { .. } { effects.push(.ReleasePower) }
     effects
 }
@@ -347,5 +387,11 @@ fn update_tray(session: Session, now: Snapshot) -> Effect {
         .Paused { .. } => .Paused
         _ => .Off
     }
-    .UpdateTray { settings: session.settings, icon, status: status_text(session, now), lid: lid_item(session, now) }
+    .UpdateTray {
+        settings: session.settings,
+        icon,
+        status: status_text(session, now),
+        lid: lid_item(session, now),
+        quit: quit_item(session, now),
+    }
 }

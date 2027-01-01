@@ -27,7 +27,7 @@ fn active(mode: Mode) -> Session {
 }
 
 fn tray(session: Session, icon: TrayIcon, status: str) -> Effect {
-    .UpdateTray { settings: session.settings, icon, status: status.clone(), lid: no_lid() }
+    .UpdateTray { settings: session.settings, icon, status: status.clone(), lid: no_lid(), quit: quit_item(session, Snapshot {}) }
 }
 
 fn no_lid() -> LidItem {
@@ -48,7 +48,7 @@ test "starting holds the power request and shows the status" {
     assert step(mut session, .Started, unlocked(1000)) == [
         .AcquirePower,
         .StartTimer,
-        .UpdateTray { settings: Settings {}, icon: .Awake, status: "Keeping the display on (0:00:00)", lid: no_lid() },
+        .UpdateTray { settings: Settings {}, icon: .Awake, status: "Keeping the display on (0:00:00)", lid: no_lid(), quit: quit_item(Session {}, Snapshot {}) },
     ]
 }
 
@@ -72,7 +72,7 @@ test "a failed power request is reported and can be retried" {
     let session = Session {}
     let _ = step(mut session, .Started, unlocked(0))
     assert step(mut session, .PowerFailed, Snapshot {})
-        == [.StopTimer, .UpdateTray { settings: Settings {}, icon: .Off, status: "Could not keep the display on", lid: no_lid() }]
+        == [.StopTimer, .UpdateTray { settings: Settings {}, icon: .Off, status: "Could not keep the display on", lid: no_lid(), quit: quit_item(Session {}, Snapshot {}) }]
     let _ = step(mut session, .ToggleSelected, Snapshot {})
     assert session.state == .Disabled
     let _ = step(mut session, .ToggleSelected, unlocked(7))

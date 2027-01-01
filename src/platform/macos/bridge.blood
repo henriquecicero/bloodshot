@@ -7,6 +7,9 @@ namespace bloodshot
 extern service Bridge {
     /// Adds a choice to the interval menu. Call it before `run`.
     fn add_interval(seconds: u64, title: [u8]) = "bloodshot_interval_add"
+    /// Adds a choice to the timed quit menu: a number of minutes, `QUIT_OFF` or `QUIT_AT_DATE`. Call it
+    /// before `run`.
+    fn add_quit_choice(choice: i64, title: [u8]) = "bloodshot_quit_choice_add"
     /// Shows the tray icon and blocks until `stop`. Returns 0, or 1 if the icon can't be created.
     fn run(
         session: u64,
@@ -33,6 +36,9 @@ extern service Bridge {
         lid: [u8],
         lid_checked: bool,
         lid_available: bool,
+        quit: [u8],
+        quit_choice: i64,
+        quit_available: bool,
     ) = "bloodshot_tray_update"
     fn start_timer() = "bloodshot_timer_start"
     fn stop_timer() = "bloodshot_timer_stop"
@@ -50,6 +56,15 @@ extern service Bridge {
     fn allow_lid_sleep() = "bloodshot_lid_allow_sleep"
     /// Asks for a password without blocking, then turns sleep back on. Returns 0 if it could ask.
     fn reset_lid_sleep(prompt: std.ffi.CStr) -> i32 = "bloodshot_lid_reset"
+    /// Shows a dialog for the date without blocking. The answer arrives as an event with the milliseconds
+    /// until the date.
+    fn ask_quit_date(
+        title: std.ffi.CStr,
+        message: std.ffi.CStr,
+        confirm: std.ffi.CStr,
+        cancel: std.ffi.CStr,
+        max_minutes: u64,
+    ) = "bloodshot_quit_date_ask"
     fn open_battery_settings() = "bloodshot_battery_settings_open"
     /// Shows the explanation without blocking, and asks for the permission if the user continues.
     fn explain_permission(
@@ -60,11 +75,15 @@ extern service Bridge {
     ) = "bloodshot_permission_explain"
 }
 
+// Keep these in step with `bridge.m`.
+const QUIT_OFF: i64 = 0
+const QUIT_AT_DATE: i64 = -1
+
 const DELIVERED: i32 = 0
 const BUSY: i32 = 1
 const REJECTED: i32 = 2
 
-/// Keep these codes in step with `bridge.m` and `lid.m`. Only the interval event uses the value.
+/// Keep these codes in step with `bridge.m` and `lid.m`. Only the interval and timed quit events use the value.
 fn event_from_code(code: i32, value: u64) -> Option<Event> {
     match code {
         1 => .Some(.Started)
@@ -84,6 +103,9 @@ fn event_from_code(code: i32, value: u64) -> Option<Event> {
         15 => .Some(.LidFailed)
         16 => .Some(.MenuOpened)
         17 => .Some(.ChargeLimitSelected)
+        18 => .Some(.QuitAfterSelected { minutes: value })
+        19 => .Some(.QuitDateRequested)
+        20 => .Some(.QuitDateChosen { in_ms: value })
         _ => .None
     }
 }
@@ -101,6 +123,7 @@ pub fn on_event(session: u64, code: i32, value: u64, now_ms: u64) -> i32
 fn read_snapshot(now_ms: u64) -> Snapshot needs { Bridge, Pointer, Sensors } {
     Snapshot {
         now_ms,
+        continuous_ms: Sensors.continuous_ms(),
         idle_ms: idle_ms(),
         screen: lock_state(),
         power_source: power_source(),
@@ -146,8 +169,11 @@ fn deliver(session: u64, event: Event, now: Snapshot) -> i32 needs { Bridge, Poi
                         if Bridge.reset_lid_sleep(LID_RESET_PROMPT) != 0 { return deliver(session, .LidFailed, now) }
                     }
                     .OpenBatterySettings => Bridge.open_battery_settings()
+                    .AskQuitDate => {
+                        Bridge.ask_quit_date(QUIT_DATE_TITLE, QUIT_DATE_MESSAGE, QUIT_DATE_CONFIRM, QUIT_DATE_CANCEL, MAX_QUIT_MINUTES)
+                    }
                     .SaveSettings { settings } => save_settings(settings)
-                    .UpdateTray { settings, icon, status, lid } => {
+                    .UpdateTray { settings, icon, status, lid, quit } => {
                         Bridge.update_tray(
                             settings.enabled,
                             settings.mode == .Standard,
@@ -160,6 +186,9 @@ fn deliver(session: u64, event: Event, now: Snapshot) -> i32 needs { Bridge, Poi
                             lid.title,
                             lid.checked,
                             lid.available,
+                            quit.title,
+                            quit_choice_code(quit.choice),
+                            quit.available,
                         )
                     }
                     .StopApp => Bridge.stop()
@@ -170,6 +199,10 @@ fn deliver(session: u64, event: Event, now: Snapshot) -> i32 needs { Bridge, Poi
         .Busy => BUSY
         .Invalid => REJECTED
     }
+}
+
+fn quit_choice_code(choice: QuitChoice) -> i64 {
+    match choice { .Off => QUIT_OFF, .After { minutes } => minutes.to_i64(), .AtDate => QUIT_AT_DATE }
 }
 
 fn icon_symbol(icon: TrayIcon) -> std.ffi.CStr {

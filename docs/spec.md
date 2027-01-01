@@ -47,7 +47,7 @@ Everything runs locally and stops when the process ends, except the closed lid o
 | F13 | Pause when a chosen app is in front | Full |
 | F14 | Optional on-screen overlay | Full |
 | F15 | Start at login | Full |
-| F16 | Timed quit, from 1 minute to 99 h 59 min | MVP |
+| F16 | Timed quit, after a chosen time or at a date up to 30 days ahead | MVP |
 | F17 | About, help and update check | Release |
 | F18 | Keep awake with the lid closed, on battery too | MVP on macOS |
 | F19 | Open the system's battery charge limit | MVP on macOS |
@@ -150,7 +150,6 @@ Stage G0 must prove this design, including whether the session type meets the re
 | `pause_when_locked` | Boolean | true |
 | `pause_on_battery` | Boolean | false |
 | `pause_for_front_app` | List of terms | Off |
-| `quit_minutes` | 1 to 5,999 | 120 |
 | `overlay_position` | Optional position and display | None |
 | `check_updates` | Boolean | false |
 
@@ -277,14 +276,14 @@ No mode sends input to a session known to be locked or inactive, even when `paus
 - **Disk:** the volume must be both removable and writable. Failed metadata reads do not count.
 - **Apps:** terms are separated by commas. Spaces, tabs and double quotes around a term are removed. Matching is by substring, ignoring case. The interface says whether it matches apps or all processes.
 - **Media:** only "playing" counts. Bloodshot never opens a player to check it.
-- **Timed quit:** stores a deadline on a clock that includes sleep. The remaining time is rounded up to the minute. Pauses do not stop it, turning the app off cancels it, and it is not restored after a restart. It quits even if the menu is open.
+- **Timed quit:** stores a deadline on a clock that includes sleep. The remaining time is rounded up to the minute, and shown in seconds during the last one. Pauses do not stop it, turning the app off cancels it, and it is not restored after a restart. It quits even if the menu is open. The menu offers 30 minutes, 1, 2, 4 and 8 hours, and a dialog for a date and time up to 30 days ahead. A date is kept as the time left until it, so changing the system clock later does not move it. Choosing a time again starts over. It can only be chosen while the main switch is on, and it goes on after an error.
 
 ### 7.1 Closed lid
 
 F18 turns off sleep for the whole system, not only for a closed lid.
 
 - It is off until the user chooses it, and needs an administrator's password each time it is turned on. Turning it off needs none.
-- It ends when the user turns it off or turns the main switch off. Quitting leaves it on, and so does a crash. The next run shows it checked and can turn it off without a password.
+- It ends when the user turns it off or turns the main switch off, and when timed quit ends the app: a chosen end means that the computer may sleep again. Quitting by hand leaves it on, and so does a crash. The next run shows it checked and can turn it off without a password.
 - While the app is closed, nothing on the screen shows that the computer will not sleep. The password dialog says that quitting does not turn it off.
 - Pauses do not end it: a closed computer that must keep working on battery is its main use. The password dialog warns about heat and battery use.
 - The menu shows the system's own setting. When something else turned sleep off, Bloodshot leaves it alone unless the user chooses the item, which then asks for the password to turn sleep back on.
@@ -310,7 +309,7 @@ Native API choices are proposals to validate in the stages of section 12.
 | Disks | Volume properties | UDisks2 | Drive type and volume information |
 | Media | Music app | MPRIS | System media transport controls |
 | Start at login | `SMAppService` | XDG autostart file | Per-user `Run` registry key |
-| Continuous clock | `mach_continuous_time` | `CLOCK_BOOTTIME` | `GetTickCount64` |
+| Continuous clock | `CLOCK_MONOTONIC_RAW` | `CLOCK_BOOTTIME` | `GetTickCount64` |
 
 ### 8.2 macOS
 
@@ -339,6 +338,7 @@ A missing locked key means unlocked. Locking and unlocking the screen was tested
 - **Power source:** `IOPSGetProvidingPowerSourceType`, which needs no permission. On macOS 27.2.1 with the packaged app, unplugging the Mac paused the session and released the power request, and plugging it back in resumed it.
 - **Closed lid:** `pmset -a disablesleep 1`, which only root can run and Apple does not document. macOS saves the setting, so it survives a restart. `osascript` shows the password dialog and starts a script as root; nothing is installed. The script keeps running after the app quits, and turns sleep back on within about a second of losing its flag file, in `~/Library/Caches/com.puzzlezle.bloodshot`, or when the system asks it to end, as in a restart. If it is killed or the power is cut, the setting may stay on; turning it off then takes a second click, which asks for the password. `SleepDisabled` and `AppleClamshellState` of `IOPMrootDomain` can be read without root. Set by hand on an Apple Silicon Mac running macOS 27.2.1, the setting kept it awake with the lid closed and on battery. With the packaged app on the same Mac, turning it on asked for the password, turning it off did not, the Mac stayed awake with the lid closed and on battery, and the setting stayed on after quitting and was turned off from the next run. A restart and a failed change have not been tested with the real `pmset` yet.
 - **Charge limit:** the menu item only opens System Settings > Battery, where macOS 26.4 or later offers a limit from 80 to 100% on Apple Silicon. Bloodshot does not set it: no public API was found, and writing to the power controller needs root and reportedly stopped working in macOS 27.
+- **Clock for timed quit:** `CLOCK_MONOTONIC_RAW`, which goes on during sleep, unlike the `CLOCK_UPTIME_RAW` of the cycles. With the packaged app on macOS 27.2.1, timed quit ended the app and turned the closed lid option off. It has not been tested after a real sleep.
 - **App Nap:** hold an activity token while the main switch is on, also during a pause, so that the app notices promptly when the pause ends. The token still lets the computer sleep.
 
 ### 8.3 Linux
